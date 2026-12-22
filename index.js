@@ -3,10 +3,36 @@ import { normalizeConfig, setNodeBackup, updateSettings } from './src/config.js'
 import { createRuntime } from './src/policy.js';
 import { createNodeProbe } from './src/node-probe.js';
 import { validateNodeExecutable } from './src/executable.js';
+import {
+  ENCODING_WARNING_MARKER,
+  encodingWarningBlock,
+  inspectLocalTextFile,
+  looksLikeGarbledText,
+} from './src/encoding.js';
 import { buildHostStatus } from './src/status.js';
 import { HttpError, registerGetRoute, registerPostRoute, ROUTE_PREFIX } from './src/http.js';
+import { homedir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
 
 export const name = 'dsh-windows-dev-env';
+
+async function resolveReadPath(ctx, exec) {
+  if (exec.name !== 'read' || exec.host !== undefined) return null;
+  const filePath = exec.arguments?.file_path;
+  if (typeof filePath !== 'string' || filePath.trim() === '') return null;
+  let candidate = filePath.trim();
+  if (candidate === '~') candidate = homedir();
+  else if (candidate.startsWith('~/') || candidate.startsWith('~\\')) candidate = join(homedir(), candidate.slice(2));
+  if (isAbsolute(candidate)) return resolve(candidate);
+  const directory = ctx.get('workingDirectory');
+  if (!exec.agent || typeof directory?.ensure !== 'function') return null;
+  try {
+    const cwd = await directory.ensure(exec.agent, exec.signal);
+    return typeof cwd === 'string' && cwd !== '' ? resolve(cwd, candidate) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Host half. All policy effects and routes are owned by this plugin context and
@@ -18,6 +44,41 @@ export function apply(ctx, rawConfig) {
   const runtime = createRuntime(parsed.config.features);
   const nodeProbe = createNodeProbe();
   ctx.effect(() => () => runtime.dispose(), 'dsh-windows-dev-env: runtime policies');
+
+  if (parsed.config.features.encodingGuard) {
+    ctx.effect(() => ctx.on('tools/pre-execute', async (exec, next) => {
+      const decision = await next();
+      if (decision.kind !== 'allow') return decision;
+      const filePath = await resolveReadPath(ctx, exec);
+      if (!filePath) return decision;
+      const requestedOffset = exec.arguments?.offset;
+      const requestedLimit = exec.arguments?.limit;
+      const inspection = inspectLocalTextFile(filePath, {
+        offset: Number.isInteger(requestedOffset) ? requestedOffset : 1,
+        limit: Number.isInteger(requestedLimit) ? requestedLimit : 2000,
+      });
+      if (inspection.status === 'invalid') {
+        return {
+          kind: 'deny',
+          reason: `dsh-windows-dev-env 编码保护：读取已确认不是有效 UTF-8 的文本会在解码时丢失原文（${inspection.reason}）。本次读取已拒绝，未返回文件内容。不要猜测编码或引用乱码；请先确认编码，再用显式编码转码或重读（按实际情况使用 -Encoding UTF8 或 -Encoding 936）。`,
+        };
+      }
+      return decision;
+    }), 'dsh-windows-dev-env: UTF-8 read guard');
+
+    ctx.effect(() => ctx.on('tools/post-execute', async (exec, result, next) => {
+      const decision = await next();
+      if (decision.kind !== 'accept' || exec.host !== undefined) return decision;
+      if (exec.name !== 'read' && exec.name !== 'pwsh') return decision;
+      // A value replacement would forbid also returning content by DSH's contract.
+      if (Object.hasOwn(decision, 'value')) return decision;
+      const content = decision.content ?? result.content;
+      if (!Array.isArray(content)) return decision;
+      const text = content.filter((block) => block?.type === 'text').map((block) => block.text).join('\n');
+      if (text.includes(ENCODING_WARNING_MARKER) || !looksLikeGarbledText(text)) return decision;
+      return { ...decision, content: [...content, encodingWarningBlock()] };
+    }), 'dsh-windows-dev-env: encoding warnings');
+  }
 
   ctx.inject(['webServer'], (host) => {
     const requireEditor = () => {

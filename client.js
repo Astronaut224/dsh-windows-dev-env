@@ -47,6 +47,10 @@ window.__ModuleLoader__.load({
         toggleLabel: '切换自动设置 Python UTF-8',
         pythonIoWarning: '环境变量 PYTHONIOENCODING={value} 可能覆盖 Python 的默认输出编码；插件不会修改它。',
         configWarnings: '配置存在问题，未被修改的值不会生效：',
+        encodingTitle: '编码保护与乱码警告',
+        encodingDesc: '在 read 解码前拒绝已确认不是有效 UTF-8 的本地文件；对本地工具结果中的替换字符或高置信度乱码附加警告，不改写原结果、退出状态或成功失败判定。',
+        encodingNote: '保护不是完整检测：已经被错误解码但仍构成合法字符的文本可能无法仅凭字节识别；无法确认的文件不会被强拦。插件不会猜测编码、自动转码或改写原文件。',
+        encodingToggleLabel: '编码保护与乱码警告',
         nodeTitle: 'Node 与 nvm',
         nodeDesc: '展示实际 PATH 解析、nvm 软链与真实可用的版本目录。插件不会修改 nvm 或 PATH。',
         nodeObservedAt: 'Node 状态观测时间',
@@ -131,6 +135,10 @@ window.__ModuleLoader__.load({
         toggleLabel: 'Toggle automatic Python UTF-8',
         pythonIoWarning: 'PYTHONIOENCODING={value} may override Python’s default output encoding; the plugin will not change it.',
         configWarnings: 'Configuration problems were found; unreadable values are not applied:',
+        encodingTitle: 'Encoding guard and garbled-text warnings',
+        encodingDesc: 'Reject a local read before decoding when it is confirmed not to be valid UTF-8. Warn about replacement characters or high-confidence mojibake in local tool results without rewriting the original result, exit status, or success/failure outcome.',
+        encodingNote: 'This is not complete detection: text already misdecoded into valid characters may be unrecognizable from bytes alone, and uncertain files are not blocked. The plugin never guesses an encoding, transcodes automatically, or modifies the original file.',
+        encodingToggleLabel: 'Encoding guard and garbled-text warnings',
         nodeTitle: 'Node and nvm',
         nodeDesc: 'Shows actual PATH resolution, the nvm link and real usable version directories. The plugin never changes nvm or PATH.',
         nodeObservedAt: 'Node observation time',
@@ -403,6 +411,8 @@ window.__ModuleLoader__.load({
       const [state, setState] = React.useState({ phase: 'loading', data: null, error: null });
       const [saving, setSaving] = React.useState(false);
       const [notice, setNotice] = React.useState(null);
+      const [guardSaving, setGuardSaving] = React.useState(false);
+      const [guardNotice, setGuardNotice] = React.useState(null);
       const [backupInput, setBackupInput] = React.useState('');
       const [backupDirty, setBackupDirty] = React.useState(false);
       const [backupBusy, setBackupBusy] = React.useState(null);
@@ -434,17 +444,18 @@ window.__ModuleLoader__.load({
 
       const onRefresh = () => {
         setNotice(null);
+        setGuardNotice(null);
         setBackupNotice(null);
         const controller = new AbortController();
         void load(controller.signal, { refresh: true });
       };
 
-      const waitForDesired = async (desired) => {
+      const waitForDesired = async (key, desired) => {
         for (let attempt = 0; attempt < 20; attempt += 1) {
           await wait(100);
           try {
             const candidate = await fetchStatus();
-            if (candidate.config?.features?.pythonUtf8 === desired) return candidate;
+            if (candidate.config?.features?.[key] === desired) return candidate;
           } catch {
             // The plugin is being reloaded by the configuration change.
           }
@@ -467,7 +478,7 @@ window.__ModuleLoader__.load({
               body: JSON.stringify({ pythonUtf8: desired }),
             });
           } catch (error) {
-            const recovered = await waitForDesired(desired);
+            const recovered = await waitForDesired('pythonUtf8', desired);
             if (recovered) {
               setState({ phase: 'ready', data: recovered, error: null });
               setNotice({ kind: 'saved' });
@@ -484,13 +495,54 @@ window.__ModuleLoader__.load({
           if (!response.ok || payload?.ok !== true) {
             throw new Error(payload?.error?.message || `HTTP ${response.status}`);
           }
-          const latest = (await waitForDesired(desired)) ?? await fetchStatus();
+          const latest = (await waitForDesired('pythonUtf8', desired)) ?? await fetchStatus();
           setState({ phase: 'ready', data: latest, error: null });
           setNotice({ kind: 'saved' });
         } catch (error) {
           setNotice({ kind: 'error', message: errorMessage(error) });
         } finally {
           setSaving(false);
+        }
+      };
+
+      const onToggleGuard = async () => {
+        if (guardSaving || state.phase !== 'ready') return;
+        const desired = !state.data.config.features.encodingGuard;
+        setGuardSaving(true);
+        setGuardNotice(null);
+        try {
+          let response;
+          try {
+            response = await fetch('/dsh-windows-dev-env/settings', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify({ encodingGuard: desired }),
+            });
+          } catch (error) {
+            const recovered = await waitForDesired('encodingGuard', desired);
+            if (recovered) {
+              setState({ phase: 'ready', data: recovered, error: null });
+              setGuardNotice({ kind: 'saved' });
+              return;
+            }
+            throw error;
+          }
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch {
+            payload = null;
+          }
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+          }
+          const latest = (await waitForDesired('encodingGuard', desired)) ?? await fetchStatus();
+          setState({ phase: 'ready', data: latest, error: null });
+          setGuardNotice({ kind: 'saved' });
+        } catch (error) {
+          setGuardNotice({ kind: 'error', message: errorMessage(error) });
+        } finally {
+          setGuardSaving(false);
         }
       };
 
@@ -554,6 +606,7 @@ window.__ModuleLoader__.load({
       const dotKind = state.phase === 'loading' ? 'loading' : isError ? 'error' : 'ready';
       const feature = isReady ? data.effective?.pythonUtf8 : null;
       const requested = isReady ? data.config?.features?.pythonUtf8 === true : false;
+      const guardEnabled = isReady ? data.config?.features?.encodingGuard === true : false;
       const node = isReady ? data.node : null;
 
       return h('section', { style: styles.page, 'data-testid': 'dsh-wde-settings' },
@@ -618,6 +671,28 @@ window.__ModuleLoader__.load({
             style: styles.warning,
             role: 'alert',
           }, `${t('configWarnings')} ${problem.message}`)),
+        ) : null,
+        isReady ? h('div', { style: styles.card, 'data-testid': 'dsh-wde-encoding-card' },
+          h('div', { style: styles.spread },
+            h('div', { style: { display: 'grid', gap: '4px' } },
+              h('h3', { style: styles.sectionTitle }, t('encodingTitle')),
+              h('p', { style: styles.hint }, t('encodingDesc')),
+            ),
+            h('button', {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': guardEnabled,
+              'aria-label': t('encodingToggleLabel'),
+              disabled: guardSaving,
+              onClick: onToggleGuard,
+              style: { ...styles.switchButton, ...(guardEnabled ? styles.switchButtonOn : null), opacity: guardSaving ? 0.6 : 1 },
+              'data-testid': 'dsh-wde-encoding-toggle',
+            }, h('span', { style: styles.switchKnob })),
+          ),
+          h('p', { style: styles.hint }, t('encodingNote')),
+          guardSaving ? h('p', { style: styles.hint, role: 'status' }, t('saving')) : null,
+          guardNotice?.kind === 'saved' ? h('p', { style: styles.success, role: 'status' }, t('saved')) : null,
+          guardNotice?.kind === 'error' ? h('p', { style: styles.error, role: 'alert' }, `${t('saveFailed')}: ${guardNotice.message}`) : null,
         ) : null,
         isReady && node ? h(NodeCard, {
           t,
