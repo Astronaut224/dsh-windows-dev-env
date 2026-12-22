@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）的 Windows 开发环境插件。
 
-**当前状态：开发进行中。** 已完成可安装的 Host/Client bundle、独立设置入口、真实宿主状态和契约测试，以及默认开启的 Python UTF-8 策略与管理闭环：开关经 DSH 配置服务保存，页面能区分请求值、外部覆盖和实际生效状态。编码保护、Node/nvm 探测、PowerShell 路径管理和其余计划功能仍待实现。
+**当前状态：开发进行中。** 已完成可安装的 Host/Client bundle、独立设置入口、真实宿主状态和契约测试，以及默认开启的 Python UTF-8 策略与管理闭环：开关经 DSH 配置服务保存，页面能区分请求值、外部覆盖和实际生效状态。实测确认在当前 DSH 中，官方 PowerShell 执行器的 `pwshPath` 可以通过 DSH 配置服务修改，下一次执行会实际使用新的 PowerShell；证据与限制见 [接管可行性验证](docs/spikes/pwsh-takeover-evidence.md)。编码保护、Node/nvm 探测、PowerShell 管理页和其余计划功能仍待实现。
 
 ## 目的
 
@@ -40,9 +40,11 @@ index.js                   Host 入口、状态与设置路由
 client.js                  设置页 Client bundle
 src/                       平台门、状态、HTTP 与常量
 tests/unit/                配置、策略与 Python 子进程等行为测试
-tests/integration/         真实 DSH 契约测试
+tests/integration/         真实 DSH 契约测试与 PowerShell 接管验证
+tests/fixtures/            仅测试用 DSH 探针，不进入发布包
 tests/helpers/             一次性 DSH profile 与进程辅助
 docs/SPEC.md               已确认的功能规格
+docs/spikes/               风险验证的证据与结论
 ```
 
 任务计划见 [GitHub Issues](https://github.com/Astronaut224/dsh-windows-dev-env/issues)。

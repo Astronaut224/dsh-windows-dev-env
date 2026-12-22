@@ -68,11 +68,15 @@ export async function createWebProfile(home, name) {
 }
 
 /** Install the working tree through DSH's own plugin command, not by editing profile files. */
-export async function installLocalBundle(home, name) {
-  const link = `link:${repoRoot.replaceAll('\\', '/')}`;
+export async function installBundleDir(home, name, directory) {
+  const link = `link:${directory.replaceAll('\\', '/')}`;
   const result = runDsh(['plugin', '--profile', name, 'add', link], { home });
   if (result.status !== 0) throw new Error(`plugin install failed (${result.status}):\n${result.stdout}\n${result.stderr}`);
   return result;
+}
+
+export async function installLocalBundle(home, name) {
+  return installBundleDir(home, name, repoRoot);
 }
 
 /**
