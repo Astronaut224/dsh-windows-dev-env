@@ -2,11 +2,12 @@ export const ROUTE_PREFIX = '/dsh-windows-dev-env';
 const MAX_JSON_BYTES = 16 * 1024;
 
 export class HttpError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, details = undefined) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -25,6 +26,7 @@ function errorPayload(error) {
     error: {
       code: error?.code ?? 'DSH_WDE_INTERNAL',
       message: error instanceof Error ? error.message : String(error),
+      ...(error?.details !== undefined ? { details: error.details } : {}),
     },
   };
 }

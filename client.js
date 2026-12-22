@@ -47,6 +47,48 @@ window.__ModuleLoader__.load({
         toggleLabel: '切换自动设置 Python UTF-8',
         pythonIoWarning: '环境变量 PYTHONIOENCODING={value} 可能覆盖 Python 的默认输出编码；插件不会修改它。',
         configWarnings: '配置存在问题，未被修改的值不会生效：',
+        nodeTitle: 'Node 与 nvm',
+        nodeDesc: '展示实际 PATH 解析、nvm 软链与真实可用的版本目录。插件不会修改 nvm 或 PATH。',
+        nodeObservedAt: 'Node 状态观测时间',
+        nodeManager: '管理方式',
+        nodeManagerNvm: '由 nvm-windows 管理',
+        nodeManagerUnknown: '未识别为 nvm-windows',
+        nodeRoot: 'nvm 根目录',
+        nodeRootMissing: '目录不存在',
+        nodeLink: 'nodejs 软链',
+        nodeLinkState: '软链状态',
+        linkValid: '有效',
+        linkDangling: '悬空，目标不存在',
+        linkMissing: '缺失',
+        linkNotALink: '不是软链',
+        linkNotDirectory: '目标不是目录',
+        linkUnknown: '无法判断',
+        nodeTarget: '软链目标',
+        nodeCurrent: '当前 node',
+        nodeCurrentMissing: 'PATH 中未解析到 node',
+        nodeRealPath: '实际可执行文件',
+        nodeVersion: '实际版本',
+        nodeViaLink: '经过 nvm 软链',
+        yes: '是',
+        no: '否',
+        nodeInstalled: '已安装版本（包含 node.exe）',
+        nodeInstalledEmpty: '没有找到可用版本目录',
+        nodeCommands: '命令解析优先级',
+        nodeCurrentTag: '当前',
+        nodeNoCandidates: 'PATH 中没有找到',
+        nodeBackup: '备用 Node 可执行文件（仅提示）',
+        nodeBackupDesc: '作为用户指定的备用路径告知 agent，不修改 PATH 或 nvm。当前实际解析始终优先展示。',
+        nodeBackupAutoHint: '已自动填入当前 node 路径，尚未保存。',
+        nodeBackupPlaceholder: '输入 node.exe 的完整路径',
+        nodeBackupValidate: '验证并保存',
+        nodeBackupClear: '清除备用路径',
+        nodeBackupNotConfigured: '未配置',
+        nodeBackupValid: '已验证：{version}',
+        nodeBackupInvalid: '备用路径无效：{reason}',
+        nodeBackupSaved: '备用路径已保存。',
+        nodeBackupCleared: '备用路径已清除。',
+        nodeBackupClearing: '正在清除…',
+        nodeBackupValidating: '正在验证…',
       },
       en: {
         nav: 'Windows development environment',
@@ -89,6 +131,48 @@ window.__ModuleLoader__.load({
         toggleLabel: 'Toggle automatic Python UTF-8',
         pythonIoWarning: 'PYTHONIOENCODING={value} may override Python’s default output encoding; the plugin will not change it.',
         configWarnings: 'Configuration problems were found; unreadable values are not applied:',
+        nodeTitle: 'Node and nvm',
+        nodeDesc: 'Shows actual PATH resolution, the nvm link and real usable version directories. The plugin never changes nvm or PATH.',
+        nodeObservedAt: 'Node observation time',
+        nodeManager: 'Management',
+        nodeManagerNvm: 'Managed by nvm-windows',
+        nodeManagerUnknown: 'Not recognized as nvm-windows',
+        nodeRoot: 'nvm root',
+        nodeRootMissing: 'directory does not exist',
+        nodeLink: 'nodejs link',
+        nodeLinkState: 'Link state',
+        linkValid: 'Valid',
+        linkDangling: 'Dangling; target does not exist',
+        linkMissing: 'Missing',
+        linkNotALink: 'Not a symbolic link',
+        linkNotDirectory: 'Target is not a directory',
+        linkUnknown: 'Unknown',
+        nodeTarget: 'Link target',
+        nodeCurrent: 'Current node',
+        nodeCurrentMissing: 'node is not resolved from PATH',
+        nodeRealPath: 'Resolved executable',
+        nodeVersion: 'Actual version',
+        nodeViaLink: 'Uses the nvm link',
+        yes: 'Yes',
+        no: 'No',
+        nodeInstalled: 'Installed versions (with node.exe)',
+        nodeInstalledEmpty: 'No usable version directory found',
+        nodeCommands: 'Command resolution order',
+        nodeCurrentTag: 'current',
+        nodeNoCandidates: 'No candidate found on PATH',
+        nodeBackup: 'Backup Node executable (hint only)',
+        nodeBackupDesc: 'A user-specified fallback path reported to the agent; it never changes PATH or nvm. The actual current resolution is always shown as the fact.',
+        nodeBackupAutoHint: 'The current node path is filled in automatically but not saved yet.',
+        nodeBackupPlaceholder: 'Full path to node.exe',
+        nodeBackupValidate: 'Validate and save',
+        nodeBackupClear: 'Clear backup path',
+        nodeBackupNotConfigured: 'Not configured',
+        nodeBackupValid: 'Verified: {version}',
+        nodeBackupInvalid: 'Invalid backup path: {reason}',
+        nodeBackupSaved: 'Backup path saved.',
+        nodeBackupCleared: 'Backup path cleared.',
+        nodeBackupClearing: 'Clearing…',
+        nodeBackupValidating: 'Validating…',
       },
     };
 
@@ -161,6 +245,18 @@ window.__ModuleLoader__.load({
       hint: { margin: 0, color: 'var(--dsw-alias-label-secondary)', fontSize: '13px' },
       success: { margin: 0, color: 'var(--dsw-alias-state-success-primary)' },
       code: { fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace' },
+      inlineButtons: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' },
+      list: { margin: '4px 0 0', paddingLeft: '22px', display: 'grid', gap: '3px' },
+      input: {
+        width: '100%',
+        boxSizing: 'border-box',
+        padding: '7px 10px',
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: '7px',
+        background: 'var(--dsw-alias-bg-base)',
+        color: 'var(--dsw-alias-label-primary)',
+        font: 'inherit',
+      },
     };
 
     function Dot({ kind }) {
@@ -183,8 +279,8 @@ window.__ModuleLoader__.load({
       return error instanceof Error ? error.message : String(error);
     }
 
-    async function fetchStatus(signal) {
-      const response = await fetch('/dsh-windows-dev-env/status', {
+    async function fetchStatus(signal, { refresh = false } = {}) {
+      const response = await fetch(`/dsh-windows-dev-env/status${refresh ? '?refresh=1' : ''}`, {
         method: 'GET',
         headers: { accept: 'application/json' },
         cache: 'no-store',
@@ -220,15 +316,102 @@ window.__ModuleLoader__.load({
       return t('sourceUnset');
     }
 
+    function NodeCard({ t, node, backupInput, backupBusy, backupNotice, onBackupInput, onSaveBackup, onClearBackup }) {
+      const linkState = {
+        valid: 'linkValid', dangling: 'linkDangling', missing: 'linkMissing', 'not-a-link': 'linkNotALink',
+        'not-a-directory': 'linkNotDirectory', unknown: 'linkUnknown',
+      };
+      const current = node.current;
+      const installed = node.installedVersions ?? [];
+      const backup = node.backup ?? { status: 'not-configured', configuredPath: null };
+      const autoHint = backup.status === 'not-configured' && current?.path && backupInput === current.path;
+      return h('div', { style: styles.card, 'data-testid': 'dsh-wde-node-card' },
+        h('div', { style: { display: 'grid', gap: '4px' } },
+          h('h3', { style: styles.sectionTitle }, t('nodeTitle')),
+          h('p', { style: styles.hint }, t('nodeDesc')),
+        ),
+        h('dl', { style: styles.details, 'data-testid': 'dsh-wde-node-facts' },
+          h(ValueRow, { label: t('nodeObservedAt') }, node.observedAt),
+          h(ValueRow, { label: t('nodeManager') }, node.manager?.kind === 'nvm-windows' ? t('nodeManagerNvm') : t('nodeManagerUnknown')),
+          node.manager?.kind === 'nvm-windows' ? h(ValueRow, { label: t('nodeRoot') }, `${node.manager.root}${node.manager.rootExists ? '' : ` (${t('nodeRootMissing')})`}`) : null,
+          node.link ? h(React.Fragment, null,
+            h(ValueRow, { label: t('nodeLinkState') }, t(linkState[node.link.state] ?? 'linkUnknown')),
+            node.link.target ? h(ValueRow, { label: t('nodeTarget') }, h('span', { style: styles.code }, node.link.target)) : null,
+          ) : null,
+          h(ValueRow, { label: t('nodeCurrent') }, current ? h('span', { style: styles.code }, current.path) : t('nodeCurrentMissing')),
+          current ? h(ValueRow, { label: t('nodeRealPath') }, current.realPath ? h('span', { style: styles.code }, current.realPath) : t('unavailable')) : null,
+          current ? h(ValueRow, { label: t('nodeVersion') }, current.version ?? `${t('unavailable')} (${current.error?.message ?? 'unknown'})`) : null,
+          current ? h(ValueRow, { label: t('nodeViaLink') }, current.viaNvmLink ? t('yes') : t('no')) : null,
+          h(ValueRow, { label: t('nodeInstalled') }, installed.length > 0 ? installed.map((version) => version.name).join(', ') : t('nodeInstalledEmpty')),
+        ),
+        h('div', { style: { display: 'grid', gap: '6px' } },
+          h('span', { style: styles.term }, t('nodeCommands')),
+          ...Object.entries(node.commands ?? {}).map(([name, info]) => h('div', { key: name, 'data-testid': `dsh-wde-node-command-${name}` },
+            h('span', { style: styles.code }, name),
+            (info.candidates ?? []).length === 0
+              ? h('p', { style: styles.hint }, t('nodeNoCandidates'))
+              : h('ol', { style: styles.list }, info.candidates.map((candidate, index) => h('li', { key: candidate },
+                h('span', { style: styles.code }, candidate),
+                index === 0 ? ` (${t('nodeCurrentTag')})` : '',
+              ))),
+          )),
+        ),
+        h('div', { style: { display: 'grid', gap: '8px', borderTop: '1px solid var(--dsw-alias-border-l1)', paddingTop: '12px' } },
+          h('h4', { style: styles.sectionTitle }, t('nodeBackup')),
+          h('p', { style: styles.hint }, t('nodeBackupDesc')),
+          h('input', {
+            type: 'text',
+            style: styles.input,
+            value: backupInput,
+            placeholder: t('nodeBackupPlaceholder'),
+            'aria-label': t('nodeBackup'),
+            disabled: backupBusy !== null,
+            onChange: (event) => onBackupInput(event.target.value),
+            'data-testid': 'dsh-wde-node-backup-input',
+          }),
+          autoHint ? h('p', { style: styles.hint }, t('nodeBackupAutoHint')) : null,
+          h('p', {
+            style: backup.status === 'invalid' ? styles.error : backup.status === 'valid' ? styles.success : styles.hint,
+            role: backup.status === 'invalid' ? 'alert' : undefined,
+            'data-testid': 'dsh-wde-node-backup-status',
+            'data-status': backup.status,
+          },
+            backup.status === 'valid'
+              ? t('nodeBackupValid').replace('{version}', backup.version ?? '?')
+              : backup.status === 'invalid'
+                ? t('nodeBackupInvalid').replace('{reason}', backup.error?.message ?? 'unknown')
+                : t('nodeBackupNotConfigured'),
+          ),
+          h('div', { style: styles.inlineButtons },
+            h('button', {
+              type: 'button', style: { ...styles.button, opacity: backupBusy !== null ? 0.6 : 1 },
+              disabled: backupBusy !== null, onClick: onSaveBackup, 'data-testid': 'dsh-wde-node-backup-save',
+            }, backupBusy === 'save' ? t('nodeBackupValidating') : t('nodeBackupValidate')),
+            backup.configuredPath !== null ? h('button', {
+              type: 'button', style: { ...styles.button, opacity: backupBusy !== null ? 0.6 : 1 },
+              disabled: backupBusy !== null, onClick: onClearBackup, 'data-testid': 'dsh-wde-node-backup-clear',
+            }, backupBusy === 'clear' ? t('nodeBackupClearing') : t('nodeBackupClear')) : null,
+          ),
+          backupNotice?.kind === 'saved' ? h('p', { style: styles.success, role: 'status' }, t('nodeBackupSaved')) : null,
+          backupNotice?.kind === 'cleared' ? h('p', { style: styles.success, role: 'status' }, t('nodeBackupCleared')) : null,
+          backupNotice?.kind === 'error' ? h('p', { style: styles.error, role: 'alert' }, `${t('saveFailed')}: ${backupNotice.message}`) : null,
+        ),
+      );
+    }
+
     function SettingsPage({ t }) {
       const [state, setState] = React.useState({ phase: 'loading', data: null, error: null });
       const [saving, setSaving] = React.useState(false);
       const [notice, setNotice] = React.useState(null);
+      const [backupInput, setBackupInput] = React.useState('');
+      const [backupDirty, setBackupDirty] = React.useState(false);
+      const [backupBusy, setBackupBusy] = React.useState(null);
+      const [backupNotice, setBackupNotice] = React.useState(null);
 
-      const load = React.useCallback(async (signal) => {
+      const load = React.useCallback(async (signal, { refresh = false } = {}) => {
         setState((current) => ({ phase: 'loading', data: current.data, error: null }));
         try {
-          const payload = await fetchStatus(signal);
+          const payload = await fetchStatus(signal, { refresh });
           if (!signal?.aborted) setState({ phase: 'ready', data: payload, error: null });
         } catch (error) {
           if (signal?.aborted) return;
@@ -242,10 +425,18 @@ window.__ModuleLoader__.load({
         return () => controller.abort();
       }, [load]);
 
+      const data = state.data;
+      React.useEffect(() => {
+        if (state.phase !== 'ready' || backupDirty) return;
+        const node = data?.node;
+        setBackupInput(node?.backup?.configuredPath ?? node?.current?.path ?? '');
+      }, [state.phase, data, backupDirty]);
+
       const onRefresh = () => {
         setNotice(null);
+        setBackupNotice(null);
         const controller = new AbortController();
-        void load(controller.signal);
+        void load(controller.signal, { refresh: true });
       };
 
       const waitForDesired = async (desired) => {
@@ -303,13 +494,67 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const waitForConfig = async (predicate) => {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          await wait(100);
+          try {
+            const candidate = await fetchStatus();
+            if (predicate(candidate)) return candidate;
+          } catch {
+            // The plugin is being reloaded after the persisted change.
+          }
+        }
+        return null;
+      };
+
+      const saveNodeBackup = async (path) => {
+        setBackupBusy(path === null ? 'clear' : 'save');
+        setBackupNotice(null);
+        try {
+          const response = await fetch('/dsh-windows-dev-env/node/backup', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ path }),
+          });
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch {
+            payload = null;
+          }
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+          }
+          const desired = payload.saved?.nodeBackupPath ?? null;
+          const latest = (await waitForConfig((candidate) => (candidate.config?.node?.backupPath ?? null) === desired))
+            ?? await fetchStatus(undefined, { refresh: true });
+          setState({ phase: 'ready', data: latest, error: null });
+          setBackupDirty(false);
+          setBackupInput(desired ?? latest.node?.current?.path ?? '');
+          setBackupNotice({ kind: path === null ? 'cleared' : 'saved' });
+        } catch (error) {
+          setBackupNotice({ kind: 'error', message: errorMessage(error) });
+        } finally {
+          setBackupBusy(null);
+        }
+      };
+
+      const onSaveBackup = () => {
+        const path = backupInput.trim();
+        if (path === '') {
+          setBackupNotice({ kind: 'error', message: t('nodeBackupPlaceholder') });
+          return;
+        }
+        void saveNodeBackup(path);
+      };
+
       const isReady = state.phase === 'ready';
       const isError = state.phase === 'error';
       const statusText = state.phase === 'loading' ? t('loading') : isError ? t('error') : t('ready');
       const dotKind = state.phase === 'loading' ? 'loading' : isError ? 'error' : 'ready';
-      const data = state.data;
       const feature = isReady ? data.effective?.pythonUtf8 : null;
       const requested = isReady ? data.config?.features?.pythonUtf8 === true : false;
+      const node = isReady ? data.node : null;
 
       return h('section', { style: styles.page, 'data-testid': 'dsh-wde-settings' },
         h('header', { style: styles.heading },
@@ -374,6 +619,20 @@ window.__ModuleLoader__.load({
             role: 'alert',
           }, `${t('configWarnings')} ${problem.message}`)),
         ) : null,
+        isReady && node ? h(NodeCard, {
+          t,
+          node,
+          backupInput,
+          backupBusy,
+          backupNotice,
+          onBackupInput: (value) => {
+            setBackupDirty(true);
+            setBackupInput(value);
+            setBackupNotice(null);
+          },
+          onSaveBackup,
+          onClearBackup: () => { void saveNodeBackup(null); },
+        }) : null,
       );
     }
 

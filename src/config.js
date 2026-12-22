@@ -20,7 +20,7 @@ export function isRecord(value) {
 }
 
 export function defaultConfig() {
-  return { schemaVersion: CONFIG_SCHEMA_VERSION, features: { ...FEATURE_DEFAULTS } };
+  return { schemaVersion: CONFIG_SCHEMA_VERSION, features: { ...FEATURE_DEFAULTS }, node: { backupPath: null } };
 }
 
 /**
@@ -52,6 +52,14 @@ export function normalizeConfig(raw) {
       }
     }
   }
+  if (raw.node !== undefined) {
+    if (!isRecord(raw.node)) {
+      errors.push({ code: 'INVALID_NODE_CONFIG', path: 'node', message: 'node must be an object' });
+    } else if (raw.node.backupPath !== undefined && raw.node.backupPath !== null) {
+      if (typeof raw.node.backupPath === 'string' && raw.node.backupPath.trim() !== '') config.node.backupPath = raw.node.backupPath;
+      else errors.push({ code: 'INVALID_NODE_BACKUP_PATH', path: 'node.backupPath', message: 'backupPath must be a non-empty string or null' });
+    }
+  }
   return { config, errors };
 }
 
@@ -80,5 +88,23 @@ export function updateSettings(rawCurrent, patch) {
     ...(isRecord(rawCurrent) ? rawCurrent : {}),
     schemaVersion: CONFIG_SCHEMA_VERSION,
     features: nextFeatures,
+    node: current.config.node,
+  };
+}
+
+/** Update the user-chosen backup executable. Its path must already be validated. */
+export function setNodeBackup(rawCurrent, backupPath) {
+  if (backupPath !== null && (typeof backupPath !== 'string' || backupPath.trim() === '')) {
+    throw new ConfigValidationError('INVALID_NODE_BACKUP_PATH', 'Node backup path must be a non-empty string or null');
+  }
+  const current = normalizeConfig(rawCurrent);
+  if (current.errors.length > 0) {
+    throw new ConfigValidationError('INVALID_CURRENT_CONFIG', `Current configuration is invalid: ${current.errors[0].message}`);
+  }
+  return {
+    ...(isRecord(rawCurrent) ? rawCurrent : {}),
+    schemaVersion: CONFIG_SCHEMA_VERSION,
+    features: current.config.features,
+    node: { ...(isRecord(rawCurrent?.node) ? rawCurrent.node : {}), backupPath },
   };
 }

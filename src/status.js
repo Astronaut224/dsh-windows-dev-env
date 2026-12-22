@@ -31,6 +31,7 @@ export function buildHostStatus({
   config = defaultConfig(),
   configErrors = [],
   hasConfigEditor = false,
+  node = null,
 } = {}) {
   const plugin = readPluginPackage();
   const observed = runtime?.snapshot(env) ?? { environment: {}, features: {} };
@@ -54,15 +55,20 @@ export function buildHostStatus({
       webServer: true,
       configEditor: hasConfigEditor,
       runtimePolicies: Boolean(runtime),
-      policies: { pythonUtf8: Boolean(runtime?.capabilities?.pythonUtf8) },
+      policies: {
+        pythonUtf8: Boolean(runtime?.capabilities?.pythonUtf8),
+        nodeDiscovery: true,
+      },
     },
     config: {
       version: config.schemaVersion,
       features: config.features,
+      node: config.node,
       errors: configErrors,
     },
     effective: observed.features,
     environment: observed.environment,
+    node,
     observedAt: now().toISOString(),
   };
 }
