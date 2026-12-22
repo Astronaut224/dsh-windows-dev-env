@@ -1,0 +1,35 @@
+# Changelog
+
+## [1.0.0] - 2026-12-22
+
+First verified Windows release for DeepSeek Harness `0.3.0-rc.4`.
+
+### Added
+
+- Installable Host/Client bundle with a dedicated **Settings → Windows development environment** page.
+- Python UTF-8 policy for new DSH child processes, with explicit external-value protection and ownership-safe cleanup.
+- Local `read` preflight for selected line ranges that rejects confirmed non-UTF-8 input, plus advisory warnings for replacement characters and high-confidence mojibake in `read`/`pwsh` results without changing their outcome.
+- Short development guidance and a dynamic compact Node/nvm summary injected through DSH system-prompt sections.
+- Node/nvm discovery with nvm-windows link facts, PATH precedence, real versions, and a validated optional backup `node.exe`.
+- PowerShell actual-path/version/source display, candidate discovery, fixed-argument real-executable validation, and manual candidate reporting.
+- Explicit PowerShell takeover through DSH's configuration service: effective/waiting/invalid/external-modified states, restoration of the pre-takeover official value or automatic resolution, and ownership detection after restart.
+- Versioned configuration with unversioned/v0 migration, explicit defaults, and visible validation errors instead of silent intent changes.
+
+### Lifecycle and safety
+
+- Disabling or uninstalling removes automatic runtime effects: Python environment lease, tool hooks, prompt sections and observations.
+- A PowerShell path explicitly saved to official DSH configuration is not undone by disabling or uninstalling the plugin.
+- Plugin configuration records intent and ownership only; observed paths, versions, links, candidates and errors are not persisted as settings.
+- All tests use disposable DSH profiles and temporary fixtures; they do not modify the desktop profile, nvm, PATH, or installation files.
+
+### Verified baseline
+
+See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the exact verified Windows, DSH, Node and PowerShell versions, test entry points and known limits.
+
+### Known limitations
+
+- Only Windows and DSH `0.3.0-rc.4` are declared supported. Other DSH versions are rejected by the package engine gate until the documented upgrade verification passes.
+- Python guarantees cover new child processes that inherit the DSH environment and do not explicitly override encoding.
+- Encoding protection recognizes confirmed invalid UTF-8 and high-confidence garbled signals; text already misdecoded into valid characters cannot always be detected from bytes alone.
+- PowerShell takeover is optional and requires the verified official `pwsh-sandbox` executor and its configuration field. Without that capability, detection and validation remain available and takeover is reported unavailable.
+- There is no arbitrary prompt/rule editor by design.

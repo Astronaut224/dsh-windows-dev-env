@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Windows 开发环境",
-    "description": "检查并配置 DSH 在本机 Windows 环境中的开发策略、路径与生效状态。"
+    "description": "在 DSH 设置的“Windows 开发环境”入口管理本机 Windows 策略：默认启用 Python UTF-8、非 UTF-8 读取保护与乱码警告、简短开发指引；展示实际 PowerShell、Node/nvm 路径与版本，验证候选，并可经 DSH 配置服务接管官方 PowerShell 路径。不修改 nvm 或 PATH，不提供任意提示词编辑；停用或卸载会撤销自动运行时效果，但保留明确保存的官方 PowerShell 路径。"
   }
 }

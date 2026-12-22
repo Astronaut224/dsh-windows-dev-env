@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ConfigValidationError, defaultConfig, normalizeConfig, setNodeBackup, setPowerShellIntent, updateSettings } from '../../src/config.js';
+import { ConfigValidationError, defaultConfig, migrateConfig, normalizeConfig, setNodeBackup, setPowerShellIntent, updateSettings } from '../../src/config.js';
 
 test('missing configuration uses the three documented defaults', () => {
   const { config, errors } = normalizeConfig(undefined);
@@ -57,4 +57,37 @@ test('PowerShell intent records ownership and the original official value separa
   assert.throws(() => setPowerShellIntent(base, { mode: 'follow', originalWasSet: true, originalPath: null }), (error) => error.code === 'MISSING_POWERSHELL_ORIGINAL_PATH');
   assert.ok(normalizeConfig({ powershell: { mode: 'specified', ownedPath: null } }).errors.some((error) => error.code === 'MISSING_POWERSHELL_OWNED_PATH'));
   assert.ok(normalizeConfig({ powershell: { mode: 'guess' } }).errors.some((error) => error.code === 'INVALID_POWERSHELL_MODE'));
+});
+
+test('unversioned and v0 configuration migrate while preserving explicit values and defaulting only missing fields', () => {
+  const legacy = {
+    features: { pythonUtf8: false, guidance: false },
+    node: { backupPath: 'C:\\backup\\node.exe' },
+    powershell: { mode: 'specified', ownedPath: 'C:\\pwsh-7\\pwsh.exe', originalWasSet: true, originalPath: 'C:\\old\\pwsh.exe' },
+  };
+  const migrated = migrateConfig(legacy);
+  assert.equal(migrated.raw.schemaVersion, 1);
+  assert.deepEqual(migrated.migrations, [{ from: 0, to: 1 }]);
+  const result = normalizeConfig(legacy);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.migrations, [{ from: 0, to: 1 }]);
+  assert.equal(result.config.schemaVersion, 1);
+  assert.equal(result.config.features.pythonUtf8, false, 'an explicit off switch is not reset by migration');
+  assert.equal(result.config.features.guidance, false);
+  assert.equal(result.config.features.encodingGuard, true, 'a missing field takes its documented default');
+  assert.equal(result.config.node.backupPath, 'C:\\backup\\node.exe');
+  assert.deepEqual(result.config.powershell, {
+    mode: 'specified', ownedPath: 'C:\\pwsh-7\\pwsh.exe', originalPath: 'C:\\old\\pwsh.exe', originalWasSet: true,
+  });
+
+  const v0 = normalizeConfig({ schemaVersion: 0, features: { encodingGuard: false } });
+  assert.deepEqual(v0.errors, []);
+  assert.equal(v0.config.schemaVersion, 1);
+  assert.equal(v0.config.features.encodingGuard, false);
+  assert.equal(v0.config.features.pythonUtf8, true);
+  assert.deepEqual(v0.migrations, [{ from: 0, to: 1 }]);
+
+  const future = normalizeConfig({ schemaVersion: 99, features: { pythonUtf8: false } });
+  assert.ok(future.errors.some((error) => error.code === 'UNSUPPORTED_CONFIG_VERSION'));
+  assert.deepEqual(future.migrations, [], 'an unknown future version is not silently rewritten');
 });

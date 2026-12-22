@@ -65,7 +65,7 @@ test('real DSH loads the bundle and exposes the authenticated status contract', 
     const body = await readStatus(server, auth);
     assert.equal(body.ok, true);
     assert.equal(body.plugin.name, 'dsh-windows-dev-env');
-    assert.equal(body.plugin.version, '0.1.0');
+    assert.equal(body.plugin.version, '1.0.0');
     assert.equal(body.platform, 'win32');
     assert.equal(body.platformSupported, true);
     assert.equal(body.dsh.supported, '0.3.0-rc.4');

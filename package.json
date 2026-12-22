@@ -1,10 +1,27 @@
 {
   "name": "dsh-windows-dev-env",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Windows development environment policy, discovery and validated configuration for DeepSeek Harness",
+  "description": "Windows development environment policies, discovery, encoding protection and validated PowerShell/Node configuration for DeepSeek Harness",
   "type": "module",
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Astronaut224/dsh-windows-dev-env.git"
+  },
+  "homepage": "https://github.com/Astronaut224/dsh-windows-dev-env#readme",
+  "bugs": {
+    "url": "https://github.com/Astronaut224/dsh-windows-dev-env/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "windows",
+    "powershell",
+    "nvm",
+    "utf-8"
+  ],
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -20,7 +37,8 @@
     "locale",
     "icon.svg",
     "docs",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "engines": {
     "dsh": "0.3.0-rc.4"
@@ -42,7 +60,9 @@
   "scripts": {
     "test": "node --test tests/unit/*.test.js",
     "test:integration": "node --test tests/integration/*.test.js",
+    "test:compat": "node --test tests/unit/release.test.js tests/integration/release-lifecycle.test.js",
     "test:all": "node --test tests/unit/*.test.js tests/integration/*.test.js",
-    "check": "node --check index.js && node --check client.js"
+    "check": "node --check index.js && node --check client.js",
+    "pack:check": "npm pack --dry-run"
   }
 }

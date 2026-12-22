@@ -29,16 +29,34 @@ export function defaultConfig() {
 }
 
 /**
+ * Bring old/unversioned configuration to the current schema before validation.
+ * Migrations only add structure or defaults; they never flip an explicit user
+ * value. Unknown future versions are left untouched and reported by normalize.
+ */
+export function migrateConfig(raw) {
+  const migrations = [];
+  if (!isRecord(raw)) return { raw, migrations };
+  if (raw.schemaVersion === undefined || raw.schemaVersion === 0) {
+    migrations.push({ from: raw.schemaVersion ?? 0, to: CONFIG_SCHEMA_VERSION });
+    return { raw: { ...raw, schemaVersion: CONFIG_SCHEMA_VERSION }, migrations };
+  }
+  return { raw, migrations };
+}
+
+/**
  * Missing values mean documented defaults. Malformed values are never treated
  * as a new user preference: they are reported to the caller and to the page.
  */
 export function normalizeConfig(raw) {
   const errors = [];
   const config = defaultConfig();
-  if (raw === undefined || raw === null) return { config, errors };
+  if (raw === undefined || raw === null) return { config, errors, migrations: [] };
+  const migrated = migrateConfig(raw);
+  raw = migrated.raw;
+  const migrations = migrated.migrations;
   if (!isRecord(raw)) {
     errors.push({ code: 'INVALID_CONFIG', path: '', message: 'Configuration must be an object' });
-    return { config, errors };
+    return { config, errors, migrations };
   }
 
   const version = raw.schemaVersion ?? CONFIG_SCHEMA_VERSION;
@@ -91,7 +109,7 @@ export function normalizeConfig(raw) {
       }
     }
   }
-  return { config, errors };
+  return { config, errors, migrations };
 }
 
 /** Merge a settings UI patch into current configuration without accepting unknown keys. */

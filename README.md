@@ -2,54 +2,73 @@
 
 DeepSeek Harness（DSH）的 Windows 开发环境插件。
 
-**当前状态：开发进行中。** 已完成可安装的 Host/Client bundle、独立设置入口、真实宿主状态和契约测试，以及默认开启的 Python UTF-8 策略与管理闭环：开关经 DSH 配置服务保存，页面能区分请求值、外部覆盖和实际生效状态。实测确认在当前 DSH 中，官方 PowerShell 执行器的 `pwshPath` 可以通过 DSH 配置服务修改，下一次执行会实际使用新的 PowerShell；证据与限制见 [接管可行性验证](docs/spikes/pwsh-takeover-evidence.md)。已完成 Node/nvm 只读探测与备用 `node.exe` 路径验证：页面展示实际 PATH 优先级、nvm 软链状态、真实可执行文件、版本和可用版本目录；保存备用路径不会改变 PATH 或 nvm。编码保护已接入真实 `read`/`pwsh` 工具管线：对所选读取范围做严格 UTF-8 检查，对可疑乱码追加提示而不改写原结果，并可通过设置页独立开关。开发指引已接入 DSH 系统提示组装：按判断规则与动态 Node 摘要分段注入，事实未变时摘要文本和时间保持稳定，事实变化后更新；关闭开关后不再注入。PowerShell 页面展示官方执行器实际路径、版本、来源与候选，并对候选进行固定参数、超时和输出上限的真实启动校验；验证通过的路径可通过 DSH 配置服务写入官方 `pwshPath`，页面区分生效、失效和外部修改，显式切回跟随会恢复接管前官方值或自动解析。升级兼容基线与发布说明仍待完善。
+**当前版本：`1.0.0`。** 已验证环境为 Windows 11 x64 + DSH `0.3.0-rc.4`；完整兼容范围、实测条件和限制见 [兼容性基线](docs/COMPATIBILITY.md)，版本变更见 [CHANGELOG](CHANGELOG.md)。
 
-## 目的
+## 功能
 
-把 Windows 开发中能够确定处理的环境问题交给插件，把仍有判断空间的要求保留为简短指引，并如实展示哪些设置真正生效：
+- **Python UTF-8 策略**：为插件启用后新启动、未显式覆盖编码的 DSH 子进程设置 `PYTHONUTF8=1`；保留外部显式值，只撤销插件自己仍拥有的值。
+- **编码保护与乱码警告**：`read` 在解码前拒绝已确认不是有效 UTF-8 的本地读取范围；对本地工具结果中的替换字符或高置信度乱码追加一次警告，不改写原结果、退出状态或成功/失败判定。
+- **简短开发指引**：在下一步系统提示中注入四条仅需模型判断的规则和动态 Node 摘要；事实未变时摘要文本与观测时间保持稳定，事实变化后更新。不提供任意提示词编辑。
+- **Node/nvm 探测**：展示 PATH 实际优先级、nvm-windows 软链状态与目标、真实可执行文件、版本和可用版本目录；可验证并保存一个仅作提示的备用 `node.exe`，不修改 PATH 或 nvm。
+- **PowerShell 路径**：展示官方执行器实际使用的路径、版本和来源；固定参数、超时和输出上限地真实启动验证候选；只有验证通过的 PowerShell 7.x Core 才可经 DSH 配置服务保存到官方 `pwshPath`。页面区分生效、等待、失效和外部修改，显式切回跟随会恢复接管前官方值或自动解析。
+- **独立设置入口**：DSH 设置中的「Windows 开发环境」页面，三个功能开关默认开启。观察事实带时间，配置意图与运行时生效结果分开显示。
 
-- 为未显式配置的 Python 子进程启用 UTF-8；
-- 拦截确定的非 UTF-8 读取，对可疑乱码附加警告；
-- 给 agent 一份简短的 Windows 开发指引和 Node/nvm 实际解析摘要；
-- 在设置页检测并校验 PowerShell、Node/nvm 及备用路径，按经 DSH 验证的能力接管官方 PowerShell 路径；
-- 区分“用户请求的配置”“探测到的事实”和“实际生效结果”。
+插件只处理本机当前 DSH profile 的本地工具调用。停用或卸载会撤销自动环境变量、工具钩子、提示和观测；明确保存到官方配置的 PowerShell 路径属于用户设置，不会被插件卸载撤销。
 
-插件只处理本机当前 DSH profile 的本地工具调用，不修改 nvm 或 PATH，不重复实现删除、覆盖操作的权限审批。DSH 升级兼容以实际验证过的版本和公开扩展点为依据。
+## 安装与生命周期
 
-## 规格
+要求 Windows x64 和 DSH `0.3.0-rc.4`。通过受支持 DSH 的插件管理入口安装本包，或使用该 DSH 自带的插件命令：
 
-- [功能规格](docs/SPEC.md) — `ready-for-agent`，包含 65 条用户故事、实现决定、测试策略、范围排除项和实现前需要验证的 DSH 接口假设。
+```powershell
+dsh plugin --profile <profile> add <仓库路径或发布 tarball>
+```
+
+本仓库的集成测试使用 DSH 自己的插件命令把工作树或打包 tarball 装入一次性 profile，再启动真实 Web 宿主验证。停用/卸载后自动运行时效果会撤销；要撤销已保存的 PowerShell 接管，先在设置页显式选择「切回跟随 DSH」。完整升级与发布检查见 [升级验证流程](docs/UPGRADING.md)。
 
 ## 开发与验证
 
-要求 Windows 和 DSH `0.3.0-rc.4`。在 DSH 会话中运行：
+在 DSH 会话中、仓库根目录运行：
 
 ```powershell
-node --test tests/unit/*.test.js
-node --test tests/integration/*.test.js
+npm run check
+npm test
+npm run test:integration
+npm run test:compat
+npm run test:all
+npm run pack:check
 ```
 
-单元测试覆盖平台、版本和状态契约。集成测试会通过当前 DSH 的 CLI 创建一次性 profile、用 DSH 自己的插件命令安装当前工作树、启动真实 Web 宿主并验证认证、状态路由和客户端 bundle。它不会修改桌面 profile、系统 PATH 或 nvm。
+- `npm test`：配置迁移、平台/版本门、Python 策略、编码规则、Node/nvm 与 PowerShell 探针等单元测试。
+- `npm run test:integration`：用一次性 `DSH_HOME`、DSH 自带插件命令和真实 Web 宿主验证安装、认证路由、工具调用、提示组装、PowerShell 接管与卸载行为。
+- `npm run test:compat`：发布元数据与打包版本的完整生命周期回归（安装、全部功能同时开启、卸载运行时清理、重新安装）。
+- 测试不修改桌面 profile、真实 nvm、PATH 或 DSH 安装文件；PowerShell 接管的非 7 路径、外部修改、失效路径等场景由 `tests/fixtures` 中仅测试使用的探针注入。
+
+## 配置与迁移
+
+插件自有配置当前为 schema `1`，只保存三个开关、Node 备用路径、PowerShell 模式及接管归属/原值记录，不保存探测到的路径、版本、软链或错误。缺失字段使用明确默认值；无版本或 `schemaVersion: 0` 的配置迁移到 `1` 并保留显式用户值；未知版本和无法解析的值显示配置错误，不静默改写成其他选择。详见 [升级验证流程](docs/UPGRADING.md)。
 
 ## 项目结构
 
 ```text
-src/config.js              配置默认值、校验与设置合并
-src/policy.js              Python 环境策略与外部值保护
-src/node-probe.js          PATH 解析、nvm-windows 软链与备用路径快照
-src/executable.js          受限版本探测（Node 当前使用，PowerShell 将复用）
-src/encoding.js            严格 UTF-8 范围检查、乱码信号与警告文本
-src/guidance.js            开发规则、Node 紧凑摘要与稳定投影
-src/powershell-probe.js    PowerShell 实际执行器读取、候选发现与真实启动校验
-index.js                   Host 入口、状态与设置路由
+index.js                   Host 入口、状态/设置/PowerShell 路由与工具钩子
 client.js                  设置页 Client bundle
+src/config.js              默认值、迁移、校验与意图更新
+src/policy.js              Python 环境策略与所有权租约
+src/node-probe.js          PATH 解析、nvm-windows 软链与备用路径快照
+src/executable.js          受限固定参数启动探测
+src/encoding.js            严格 UTF-8 范围检查与乱码信号
+src/guidance.js            开发规则、Node 紧凑摘要与稳定投影
+src/powershell-probe.js    官方执行器读取、候选发现、校验与控制状态
 src/                       平台门、状态、HTTP 与常量
-tests/unit/                配置、策略与 Python 子进程等行为测试
-tests/integration/         真实 DSH 契约测试与 PowerShell 接管验证
+tests/unit/                纯规则与配置测试
+tests/integration/         真实 DSH 契约、接管和发布生命周期测试
 tests/fixtures/            仅测试用 DSH 探针，不进入发布包
 tests/helpers/             一次性 DSH profile 与进程辅助
 docs/SPEC.md               已确认的功能规格
+docs/COMPATIBILITY.md      已验证环境、测试矩阵与已知限制
+docs/UPGRADING.md          配置迁移与 DSH 升级/发布流程
 docs/spikes/               风险验证的证据与结论
+CHANGELOG.md               版本说明
 ```
 
-任务计划见 [GitHub Issues](https://github.com/Astronaut224/dsh-windows-dev-env/issues)。
+任务与后续工作见 [GitHub Issues](https://github.com/Astronaut224/dsh-windows-dev-env/issues)。

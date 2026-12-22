@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Windows development environment",
-    "description": "Inspect and configure local Windows development policies, paths and effective status for DSH."
+    "description": "Manage local Windows policies from DSH Settings → Windows development environment. Python UTF-8, guarded UTF-8 reads with garbled-output warnings, and concise guidance are enabled by default; actual PowerShell and Node/nvm paths and versions are shown, candidates can be validated, and the official PowerShell path can be taken over through the DSH configuration service. It does not modify nvm or PATH and offers no arbitrary prompt editor; disabling or uninstalling removes automatic runtime effects but preserves an explicitly saved official PowerShell path."
   }
 }
