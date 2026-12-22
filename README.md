@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）的 Windows 开发环境插件。
 
-**当前状态：规格已确认，尚未开始实现。** 本仓库目前包含项目说明和已确认的功能规格，后续实现与验证以规格为准。
+**当前状态：开发进行中。** 已完成的第一个垂直切片提供可安装的 Host/Client bundle、独立设置入口、真实宿主状态和契约测试。Python 环境策略、编码保护、Node/nvm 探测、PowerShell 路径管理和其余计划功能仍待实现。任务按 GitHub Issues 推进。
 
 ## 目的
 
@@ -20,11 +20,27 @@ DeepSeek Harness（DSH）的 Windows 开发环境插件。
 
 - [功能规格](docs/SPEC.md) — `ready-for-agent`，包含 65 条用户故事、实现决定、测试策略、范围排除项和实现前需要验证的 DSH 接口假设。
 
+## 开发与验证
+
+要求 Windows 和 DSH `0.3.0-rc.4`。在 DSH 会话中运行：
+
+```powershell
+node --test tests/unit/*.test.js
+node --test tests/integration/*.test.js
+```
+
+单元测试覆盖平台、版本和状态契约。集成测试会通过当前 DSH 的 CLI 创建一次性 profile、用 DSH 自己的插件命令安装当前工作树、启动真实 Web 宿主并验证认证、状态路由和客户端 bundle。它不会修改桌面 profile、系统 PATH 或 nvm。
+
 ## 项目结构
 
 ```text
-docs/SPEC.md   已确认的功能规格
-README.md      项目说明
+index.js                   Host 入口与状态路由注册
+client.js                  设置页 Client bundle
+src/                       平台门、状态、HTTP 与常量
+tests/unit/                纯行为单元测试
+tests/integration/         真实 DSH 契约测试
+tests/helpers/             一次性 DSH profile 与进程辅助
+docs/SPEC.md               已确认的功能规格
 ```
 
-第一版计划以 `dsh-windows-dev-env` 为包名，作为同时提供 Host 行为与设置页的 DSH 插件；具体实现尚未开始。
+任务计划见 [GitHub Issues](https://github.com/Astronaut224/dsh-windows-dev-env/issues)。

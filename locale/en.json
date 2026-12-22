@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Windows development environment",
+    "description": "Inspect and configure local Windows development policies, paths and effective status for DSH."
+  }
+}
