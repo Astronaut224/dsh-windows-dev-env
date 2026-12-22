@@ -55,6 +55,41 @@ window.__ModuleLoader__.load({
         guidanceDesc: '在下一步系统提示中注入简短的判断规则与动态 Node 摘要：优先文件工具、乱码先确认编码、失败先查因、未经确认不扩大范围、以实际环境为准。',
         guidanceNote: '不提供任意提示词编辑。关闭后不再注入规则和 Node 摘要，也不会通过追加会话消息来更新；已保存的会话历史保持不变。',
         guidanceToggleLabel: '简短开发指引',
+        powershellTitle: 'PowerShell 路径',
+        powershellDesc: '显示 DSH 官方 PowerShell 执行器当前实际使用的程序、版本和来源。自动探测只用于展示与预填；当前版本不保存接管值，也不修改官方配置。',
+        powershellUnavailable: '当前 DSH 无法确认官方 PowerShell 执行器；仍可手动验证候选，但不会显示为已接管。',
+        psActualPath: '实际可执行文件',
+        psActualVersion: '实际版本',
+        psSource: '路径来源',
+        psSourceAuto: 'DSH 自动解析',
+        psSourceConfigured: '官方配置指定',
+        psSourceUnknown: '无法确定',
+        psDeclaredPath: '官方声明值',
+        psObservedAt: 'PowerShell 状态观测时间',
+        psRecommendedNote: '当前实际路径不满足插件推荐接管条件（需要 PowerShell 7.x Core）。插件会如实显示，不会自动替换。',
+        psUnavailableVersion: '无法读取',
+        psCandidates: '探测到的候选路径',
+        psNoCandidates: '没有自动发现候选；仍可在下方手动输入。',
+        psUseCandidate: '填入',
+        psManualTitle: '验证候选或手动路径',
+        psManualDesc: '手动验证会以当前用户权限启动所选程序，使用固定参数、超时和输出上限。此处只验证和报告，不保存，也不修改官方配置。',
+        psManualLabel: 'PowerShell 可执行文件路径',
+        psManualPlaceholder: '输入 pwsh.exe 的完整路径',
+        psValidate: '验证路径',
+        psValidating: '正在验证…',
+        psValidCore7: '通过：PowerShell {version}（Core）',
+        psIncompatible: '版本不符：需要 PowerShell 7.x Core，实际为 {edition} {version}',
+        psNotPowerShell: '不是 PowerShell：程序未返回探测标识',
+        psNotFound: '路径不存在',
+        psNotAFile: '路径不是普通文件',
+        psNotExecutable: '无法执行：权限或文件格式不允许',
+        psNotAccessible: '无法访问该路径',
+        psTimeout: '验证超时',
+        psOutputInvalid: '探测输出异常',
+        psExecutionFailed: '启动或执行失败',
+        psValidationFailed: '验证请求失败',
+        psNoSaveNote: '验证结果不会写入插件配置或官方执行器配置。',
+        psAutoHint: '已预填探测到的候选；仍需实际验证。',
         nodeTitle: 'Node 与 nvm',
         nodeDesc: '展示实际 PATH 解析、nvm 软链与真实可用的版本目录。插件不会修改 nvm 或 PATH。',
         nodeObservedAt: 'Node 状态观测时间',
@@ -147,6 +182,41 @@ window.__ModuleLoader__.load({
         guidanceDesc: 'Adds concise judgment rules and a dynamic Node summary to the next system prompt: prefer file tools, confirm encoding on garbled text, investigate failures first, avoid expanding scope without confirmation, and rely on the actual environment.',
         guidanceNote: 'Arbitrary prompt editing is not offered. When off, neither rules nor the Node summary are injected, and nothing is updated by appending session messages; saved session history is unchanged.',
         guidanceToggleLabel: 'Short development guidance',
+        powershellTitle: 'PowerShell path',
+        powershellDesc: 'Shows the program, version and source the official DSH PowerShell executor is actually using. Automatic discovery is only for display and prefill; this version does not save takeover values or change official config.',
+        powershellUnavailable: 'DSH could not identify its official PowerShell executor; manual candidates can still be validated, but nothing is reported as taken over.',
+        psActualPath: 'Actual executable',
+        psActualVersion: 'Actual version',
+        psSource: 'Path source',
+        psSourceAuto: 'DSH automatic resolution',
+        psSourceConfigured: 'Specified in official config',
+        psSourceUnknown: 'Unknown',
+        psDeclaredPath: 'Declared official value',
+        psObservedAt: 'PowerShell observation time',
+        psRecommendedNote: 'The actual path does not meet the plugin’s recommended takeover criteria (PowerShell 7.x Core). It is shown truthfully and never replaced automatically.',
+        psUnavailableVersion: 'Unavailable',
+        psCandidates: 'Discovered candidate paths',
+        psNoCandidates: 'No candidates were discovered; you can still enter a path below.',
+        psUseCandidate: 'Use this',
+        psManualTitle: 'Validate a candidate or manual path',
+        psManualDesc: 'Manual validation starts the selected program with your current user permissions, fixed arguments, a timeout and an output limit. This only validates and reports; it saves nothing and changes no official config.',
+        psManualLabel: 'PowerShell executable path',
+        psManualPlaceholder: 'Full path to pwsh.exe',
+        psValidate: 'Validate path',
+        psValidating: 'Validating…',
+        psValidCore7: 'Passed: PowerShell {version} (Core)',
+        psIncompatible: 'Version mismatch: PowerShell 7.x Core is required; found {edition} {version}',
+        psNotPowerShell: 'Not PowerShell: the program did not return the probe marker',
+        psNotFound: 'Path does not exist',
+        psNotAFile: 'Path is not a regular file',
+        psNotExecutable: 'Cannot execute: permission or file format denied',
+        psNotAccessible: 'Cannot access this path',
+        psTimeout: 'Validation timed out',
+        psOutputInvalid: 'Probe output was invalid',
+        psExecutionFailed: 'Failed to start or execute',
+        psValidationFailed: 'Validation request failed',
+        psNoSaveNote: 'Validation results are not written to plugin config or official executor config.',
+        psAutoHint: 'A discovered candidate is prefilled; it still requires real validation.',
         nodeTitle: 'Node and nvm',
         nodeDesc: 'Shows actual PATH resolution, the nvm link and real usable version directories. The plugin never changes nvm or PATH.',
         nodeObservedAt: 'Node observation time',
@@ -332,6 +402,117 @@ window.__ModuleLoader__.load({
       return t('sourceUnset');
     }
 
+    function describePowerShellValidation(t, validation) {
+      if (!validation) return '';
+      const key = {
+        'valid-core7': 'psValidCore7',
+        'incompatible-version': 'psIncompatible',
+        'not-powershell': 'psNotPowerShell',
+        'not-found': 'psNotFound',
+        'not-a-file': 'psNotAFile',
+        'not-executable': 'psNotExecutable',
+        'not-accessible': 'psNotAccessible',
+        timeout: 'psTimeout',
+        'output-invalid': 'psOutputInvalid',
+        'execution-failed': 'psExecutionFailed',
+      }[validation.status];
+      let text = key
+        ? t(key)
+          .replace('{version}', validation.version ?? '?')
+          .replace('{edition}', validation.edition ?? '?')
+        : (validation.message || validation.status || t('psValidationFailed'));
+      if (validation.message && ['execution-failed', 'output-invalid', 'not-accessible'].includes(validation.status)) {
+        text += `: ${validation.message}`;
+      }
+      return text;
+    }
+
+    function PowerShellCard({ t, powershell, input, busy, result, onInput, onUseCandidate, onValidate }) {
+      const ps = powershell ?? { available: false, reason: 'executor-unavailable', candidates: [] };
+      const actual = ps.actual;
+      const validation = actual?.validation;
+      const candidates = ps.candidates ?? [];
+      const source = actual?.source === 'configured'
+        ? t('psSourceConfigured')
+        : actual?.source === 'auto' ? t('psSourceAuto') : t('psSourceUnknown');
+      const autoHint = input !== '' && !result && candidates[0] && input.toLowerCase() === candidates[0].toLowerCase();
+      return h('div', { style: styles.card, 'data-testid': 'dsh-wde-powershell-card' },
+        h('div', { style: { display: 'grid', gap: '4px' } },
+          h('h3', { style: styles.sectionTitle }, t('powershellTitle')),
+          h('p', { style: styles.hint }, t('powershellDesc')),
+        ),
+        !ps.available ? h('p', {
+          style: styles.warning, role: 'status', 'data-testid': 'dsh-wde-powershell-unavailable',
+        }, t('powershellUnavailable')) : h(React.Fragment, null,
+          h('dl', { style: styles.details, 'data-testid': 'dsh-wde-powershell-actual' },
+            h(ValueRow, { label: t('psObservedAt') }, ps.observedAt),
+            h(ValueRow, { label: t('psActualPath') }, h('span', { style: styles.code }, actual.path)),
+            actual.declaredPath ? h(ValueRow, { label: t('psDeclaredPath') }, h('span', { style: styles.code }, actual.declaredPath)) : null,
+            h(ValueRow, { label: t('psSource') }, source),
+            h(ValueRow, { label: t('psActualVersion') }, validation?.version
+              ? `${validation.edition ?? ''} ${validation.version}`.trim()
+              : t('psUnavailableVersion')),
+          ),
+          validation ? h('p', {
+            style: validation.valid ? styles.success : styles.warning,
+            role: 'status',
+            'data-testid': 'dsh-wde-powershell-actual-status',
+            'data-status': validation.status,
+          }, describePowerShellValidation(t, validation)) : null,
+          validation && !validation.valid ? h('p', { style: styles.hint }, t('psRecommendedNote')) : null,
+        ),
+        ps.available ? h('div', { style: { display: 'grid', gap: '4px' } },
+          h('span', { style: styles.term }, t('psCandidates')),
+          candidates.length > 0
+            ? h('ul', { style: styles.list }, candidates.map((candidate, index) => h('li', {
+              key: candidate, style: { marginBottom: '4px' },
+            },
+              h('span', { style: { ...styles.code, overflowWrap: 'anywhere' } }, candidate),
+              ' ',
+              h('button', {
+                type: 'button',
+                style: { ...styles.button, padding: '2px 8px', fontSize: '12px' },
+                onClick: () => onUseCandidate(candidate),
+                'data-testid': `dsh-wde-powershell-candidate-${index}`,
+              }, t('psUseCandidate')),
+            )))
+            : h('p', { style: styles.hint }, t('psNoCandidates')),
+        ) : null,
+        h('div', { style: { display: 'grid', gap: '8px', borderTop: '1px solid var(--dsw-alias-border-l1)', paddingTop: '12px' } },
+          h('h4', { style: styles.sectionTitle }, t('psManualTitle')),
+          h('p', { style: styles.hint }, t('psManualDesc')),
+          h('input', {
+            type: 'text',
+            style: styles.input,
+            value: input,
+            placeholder: t('psManualPlaceholder'),
+            'aria-label': t('psManualLabel'),
+            disabled: busy,
+            onChange: (event) => onInput(event.target.value),
+            'data-testid': 'dsh-wde-powershell-input',
+          }),
+          autoHint ? h('p', { style: styles.hint }, t('psAutoHint')) : null,
+          h('div', { style: styles.inlineButtons },
+            h('button', {
+              type: 'button',
+              style: { ...styles.button, opacity: busy ? 0.6 : 1 },
+              disabled: busy,
+              onClick: onValidate,
+              'data-testid': 'dsh-wde-powershell-validate',
+            }, busy ? t('psValidating') : t('psValidate')),
+          ),
+          result?.error ? h('p', { style: styles.error, role: 'alert', 'data-testid': 'dsh-wde-powershell-result', 'data-status': 'request-failed' }, `${t('psValidationFailed')}: ${result.error}`) : null,
+          result?.validation ? h('p', {
+            style: result.validation.valid ? styles.success : styles.error,
+            role: 'status',
+            'data-testid': 'dsh-wde-powershell-result',
+            'data-status': result.validation.status,
+          }, describePowerShellValidation(t, result.validation)) : null,
+          h('p', { style: styles.hint }, t('psNoSaveNote')),
+        ),
+      );
+    }
+
     function NodeCard({ t, node, backupInput, backupBusy, backupNotice, onBackupInput, onSaveBackup, onClearBackup }) {
       const linkState = {
         valid: 'linkValid', dangling: 'linkDangling', missing: 'linkMissing', 'not-a-link': 'linkNotALink',
@@ -427,6 +608,10 @@ window.__ModuleLoader__.load({
       const [backupDirty, setBackupDirty] = React.useState(false);
       const [backupBusy, setBackupBusy] = React.useState(null);
       const [backupNotice, setBackupNotice] = React.useState(null);
+      const [psInput, setPsInput] = React.useState('');
+      const [psDirty, setPsDirty] = React.useState(false);
+      const [psBusy, setPsBusy] = React.useState(false);
+      const [psResult, setPsResult] = React.useState(null);
 
       const load = React.useCallback(async (signal, { refresh = false } = {}) => {
         setState((current) => ({ phase: 'loading', data: current.data, error: null }));
@@ -451,12 +636,18 @@ window.__ModuleLoader__.load({
         const node = data?.node;
         setBackupInput(node?.backup?.configuredPath ?? node?.current?.path ?? '');
       }, [state.phase, data, backupDirty]);
+      React.useEffect(() => {
+        if (state.phase !== 'ready' || psDirty) return;
+        const ps = data?.powershell;
+        setPsInput(ps?.candidates?.[0] ?? ps?.actual?.path ?? '');
+      }, [state.phase, data, psDirty]);
 
       const onRefresh = () => {
         setNotice(null);
         setGuardNotice(null);
         setGuidanceNotice(null);
         setBackupNotice(null);
+        setPsResult(null);
         const controller = new AbortController();
         void load(controller.signal, { refresh: true });
       };
@@ -595,6 +786,38 @@ window.__ModuleLoader__.load({
           setGuidanceNotice({ kind: 'error', message: errorMessage(error) });
         } finally {
           setGuidanceSaving(false);
+        }
+      };
+
+      const validatePowerShell = async () => {
+        if (psBusy || state.phase !== 'ready') return;
+        const path = psInput.trim();
+        if (path === '') {
+          setPsResult({ error: t('psManualPlaceholder') });
+          return;
+        }
+        setPsBusy(true);
+        setPsResult(null);
+        try {
+          const response = await fetch('/dsh-windows-dev-env/powershell/validate', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify({ path }),
+          });
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch {
+            payload = null;
+          }
+          if (!response.ok || payload?.ok !== true || !payload?.validation) {
+            throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+          }
+          setPsResult({ validation: payload.validation });
+        } catch (error) {
+          setPsResult({ error: errorMessage(error) });
+        } finally {
+          setPsBusy(false);
         }
       };
 
@@ -769,6 +992,16 @@ window.__ModuleLoader__.load({
           guidanceNotice?.kind === 'saved' ? h('p', { style: styles.success, role: 'status' }, t('saved')) : null,
           guidanceNotice?.kind === 'error' ? h('p', { style: styles.error, role: 'alert' }, `${t('saveFailed')}: ${guidanceNotice.message}`) : null,
         ) : null,
+        isReady ? h(PowerShellCard, {
+          t,
+          powershell: data.powershell,
+          input: psInput,
+          busy: psBusy,
+          result: psResult,
+          onInput: (value) => { setPsDirty(true); setPsInput(value); setPsResult(null); },
+          onUseCandidate: (value) => { setPsDirty(true); setPsInput(value); setPsResult(null); },
+          onValidate: () => { void validatePowerShell(); },
+        }) : null,
         isReady && node ? h(NodeCard, {
           t,
           node,

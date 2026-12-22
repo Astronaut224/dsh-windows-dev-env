@@ -2,6 +2,7 @@ import { assertSupportedPlatform } from './src/platform.js';
 import { normalizeConfig, setNodeBackup, updateSettings } from './src/config.js';
 import { createRuntime } from './src/policy.js';
 import { createNodeProbe } from './src/node-probe.js';
+import { createPowerShellProbe, probePowerShellExecutable } from './src/powershell-probe.js';
 import { validateNodeExecutable } from './src/executable.js';
 import {
   ENCODING_WARNING_MARKER,
@@ -49,6 +50,7 @@ export function apply(ctx, rawConfig) {
   const parsed = normalizeConfig(rawConfig);
   const runtime = createRuntime(parsed.config.features);
   const nodeProbe = createNodeProbe();
+  const powershellProbe = createPowerShellProbe();
   const nodeSummary = createNodeSummaryProjector();
   const backupPath = parsed.config.node.backupPath;
   const refreshNode = async () => {
@@ -140,12 +142,17 @@ export function apply(ctx, rawConfig) {
           refresh: url.searchParams.get('refresh') === '1',
           backupPath: parsed.config.node.backupPath,
         });
+        const powershell = await powershellProbe.get({
+          shell: ctx.get('shell'),
+          refresh: url.searchParams.get('refresh') === '1',
+        });
         return buildHostStatus({
           runtime,
           config: parsed.config,
           configErrors: parsed.errors,
           hasConfigEditor: Boolean(ctx.get('configEditor') && ctx.fiber?.entry),
           node,
+          powershell,
         });
       }),
       'dsh-windows-dev-env: status route',
@@ -188,6 +195,18 @@ export function apply(ctx, rawConfig) {
         return { saved: { nodeBackupPath: nextPath, version } };
       }),
       'dsh-windows-dev-env: Node backup route',
+    );
+
+    host.effect(
+      () => registerPostRoute(host.webServer, `${ROUTE_PREFIX}/powershell/validate`, async (body) => {
+        if (typeof body.path !== 'string' || body.path.trim() === '') {
+          throw new HttpError(400, 'INVALID_POWERSHELL_PATH', 'PowerShell path must be a non-empty string');
+        }
+        // Validation is intentionally side-effect free: it reports what happened
+        // and never saves an intent or edits the official executor config.
+        return { validation: await probePowerShellExecutable(body.path) };
+      }),
+      'dsh-windows-dev-env: PowerShell validation route',
     );
   });
 }

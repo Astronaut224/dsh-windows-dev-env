@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）的 Windows 开发环境插件。
 
-**当前状态：开发进行中。** 已完成可安装的 Host/Client bundle、独立设置入口、真实宿主状态和契约测试，以及默认开启的 Python UTF-8 策略与管理闭环：开关经 DSH 配置服务保存，页面能区分请求值、外部覆盖和实际生效状态。实测确认在当前 DSH 中，官方 PowerShell 执行器的 `pwshPath` 可以通过 DSH 配置服务修改，下一次执行会实际使用新的 PowerShell；证据与限制见 [接管可行性验证](docs/spikes/pwsh-takeover-evidence.md)。已完成 Node/nvm 只读探测与备用 `node.exe` 路径验证：页面展示实际 PATH 优先级、nvm 软链状态、真实可执行文件、版本和可用版本目录；保存备用路径不会改变 PATH 或 nvm。编码保护已接入真实 `read`/`pwsh` 工具管线：对所选读取范围做严格 UTF-8 检查，对可疑乱码追加提示而不改写原结果，并可通过设置页独立开关。开发指引已接入 DSH 系统提示组装：按判断规则与动态 Node 摘要分段注入，事实未变时摘要文本和时间保持稳定，事实变化后更新；关闭开关后不再注入。PowerShell 管理页和其余计划功能仍待实现。
+**当前状态：开发进行中。** 已完成可安装的 Host/Client bundle、独立设置入口、真实宿主状态和契约测试，以及默认开启的 Python UTF-8 策略与管理闭环：开关经 DSH 配置服务保存，页面能区分请求值、外部覆盖和实际生效状态。实测确认在当前 DSH 中，官方 PowerShell 执行器的 `pwshPath` 可以通过 DSH 配置服务修改，下一次执行会实际使用新的 PowerShell；证据与限制见 [接管可行性验证](docs/spikes/pwsh-takeover-evidence.md)。已完成 Node/nvm 只读探测与备用 `node.exe` 路径验证：页面展示实际 PATH 优先级、nvm 软链状态、真实可执行文件、版本和可用版本目录；保存备用路径不会改变 PATH 或 nvm。编码保护已接入真实 `read`/`pwsh` 工具管线：对所选读取范围做严格 UTF-8 检查，对可疑乱码追加提示而不改写原结果，并可通过设置页独立开关。开发指引已接入 DSH 系统提示组装：按判断规则与动态 Node 摘要分段注入，事实未变时摘要文本和时间保持稳定，事实变化后更新；关闭开关后不再注入。PowerShell 页面已展示官方执行器实际路径、版本、来源与候选，并对手动路径进行固定参数、超时和输出上限的真实启动校验；当前只验证和报告，不保存接管值、不改官方配置。正式接管、生效确认与恢复仍待实现。
 
 ## 目的
 
@@ -40,6 +40,7 @@ src/node-probe.js          PATH 解析、nvm-windows 软链与备用路径快照
 src/executable.js          受限版本探测（Node 当前使用，PowerShell 将复用）
 src/encoding.js            严格 UTF-8 范围检查、乱码信号与警告文本
 src/guidance.js            开发规则、Node 紧凑摘要与稳定投影
+src/powershell-probe.js    PowerShell 实际执行器读取、候选发现与真实启动校验
 index.js                   Host 入口、状态与设置路由
 client.js                  设置页 Client bundle
 src/                       平台门、状态、HTTP 与常量

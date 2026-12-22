@@ -6,8 +6,8 @@ function failure(code, message, extra = {}) {
   return { ok: false, code, message, ...extra };
 }
 
-/** Run a benign version probe with fixed arguments and bounded output/time. */
-export async function runVersionProbe(inputPath, { args = ['--version'], timeoutMs = 3000, maxOutputBytes = 65536 } = {}) {
+/** Run a fixed-argument probe with bounded output/time and preserve its output on failure. */
+export async function runProcessProbe(inputPath, args, { timeoutMs = 3000, maxOutputBytes = 65536 } = {}) {
   if (typeof inputPath !== 'string' || inputPath.trim() === '') return failure('not-found', 'Executable path is empty');
   let resolved;
   let canonical;
@@ -18,10 +18,21 @@ export async function runVersionProbe(inputPath, { args = ['--version'], timeout
       info = statSync(resolved);
     } catch (error) {
       if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return failure('not-found', `Executable does not exist: ${resolved}`);
-      return failure('not-accessible', `Cannot inspect executable: ${error instanceof Error ? error.message : String(error)}`);
+      if (error?.code === 'EACCES' || error?.code === 'EPERM') {
+        // Windows App Execution Aliases are reparse points that ordinary Node
+        // stat can refuse even though CreateProcess can start them. Let the
+        // actual spawn be the authority; a real denial still maps to
+        // not-executable below.
+        canonical = resolved;
+        info = null;
+      } else {
+        return failure('not-accessible', `Cannot inspect executable: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
-    if (!info.isFile()) return failure('not-a-file', `Path is not a file: ${resolved}`);
-    canonical = realpathSync.native(resolved);
+    if (info !== null) {
+      if (!info.isFile()) return failure('not-a-file', `Path is not a file: ${resolved}`);
+      canonical = realpathSync.native(resolved);
+    }
   } catch (error) {
     return failure('not-accessible', error instanceof Error ? error.message : String(error));
   }
@@ -52,12 +63,26 @@ export async function runVersionProbe(inputPath, { args = ['--version'], timeout
           finish(failure('not-executable', `Executable is not allowed to run: ${canonical}`, { path: canonical }));
           return;
         }
-        finish(failure('execution-failed', `Executable failed to run: ${error instanceof Error ? error.message : String(error)}`, { path: canonical, exitCode: error.code ?? null }));
+        if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+          finish(failure('output-invalid', `Executable output exceeded ${maxOutputBytes} bytes`, { path: canonical }));
+          return;
+        }
+        finish(failure('execution-failed', `Executable failed to run: ${error instanceof Error ? error.message : String(error)}`, {
+          path: canonical,
+          exitCode: typeof error.code === 'number' ? error.code : null,
+          stdout: String(stdout ?? ''),
+          stderr: String(stderr ?? ''),
+        }));
         return;
       }
       finish({ ok: true, path: canonical, stdout: String(stdout), stderr: String(stderr), exitCode: 0 });
     });
   });
+}
+
+/** Run a benign version probe with fixed arguments and bounded output/time. */
+export async function runVersionProbe(inputPath, { args = ['--version'], timeoutMs = 3000, maxOutputBytes = 65536 } = {}) {
+  return runProcessProbe(inputPath, args, { timeoutMs, maxOutputBytes });
 }
 
 const NODE_VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.-]+)?$/;

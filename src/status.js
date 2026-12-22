@@ -32,6 +32,7 @@ export function buildHostStatus({
   configErrors = [],
   hasConfigEditor = false,
   node = null,
+  powershell = null,
 } = {}) {
   const plugin = readPluginPackage();
   const observed = runtime?.snapshot(env) ?? { environment: {}, features: {} };
@@ -59,6 +60,12 @@ export function buildHostStatus({
         pythonUtf8: Boolean(runtime?.capabilities?.pythonUtf8),
         nodeDiscovery: true,
       },
+      powershell: {
+        available: Boolean(powershell?.available),
+        display: true,
+        validation: true,
+        takeover: false,
+      },
     },
     config: {
       version: config.schemaVersion,
@@ -69,6 +76,7 @@ export function buildHostStatus({
     effective: observed.features,
     environment: observed.environment,
     node,
+    powershell,
     observedAt: now().toISOString(),
   };
 }
