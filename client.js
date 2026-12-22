@@ -51,6 +51,10 @@ window.__ModuleLoader__.load({
         encodingDesc: '在 read 解码前拒绝已确认不是有效 UTF-8 的本地文件；对本地工具结果中的替换字符或高置信度乱码附加警告，不改写原结果、退出状态或成功失败判定。',
         encodingNote: '保护不是完整检测：已经被错误解码但仍构成合法字符的文本可能无法仅凭字节识别；无法确认的文件不会被强拦。插件不会猜测编码、自动转码或改写原文件。',
         encodingToggleLabel: '编码保护与乱码警告',
+        guidanceTitle: '简短开发指引',
+        guidanceDesc: '在下一步系统提示中注入简短的判断规则与动态 Node 摘要：优先文件工具、乱码先确认编码、失败先查因、未经确认不扩大范围、以实际环境为准。',
+        guidanceNote: '不提供任意提示词编辑。关闭后不再注入规则和 Node 摘要，也不会通过追加会话消息来更新；已保存的会话历史保持不变。',
+        guidanceToggleLabel: '简短开发指引',
         nodeTitle: 'Node 与 nvm',
         nodeDesc: '展示实际 PATH 解析、nvm 软链与真实可用的版本目录。插件不会修改 nvm 或 PATH。',
         nodeObservedAt: 'Node 状态观测时间',
@@ -139,6 +143,10 @@ window.__ModuleLoader__.load({
         encodingDesc: 'Reject a local read before decoding when it is confirmed not to be valid UTF-8. Warn about replacement characters or high-confidence mojibake in local tool results without rewriting the original result, exit status, or success/failure outcome.',
         encodingNote: 'This is not complete detection: text already misdecoded into valid characters may be unrecognizable from bytes alone, and uncertain files are not blocked. The plugin never guesses an encoding, transcodes automatically, or modifies the original file.',
         encodingToggleLabel: 'Encoding guard and garbled-text warnings',
+        guidanceTitle: 'Short development guidance',
+        guidanceDesc: 'Adds concise judgment rules and a dynamic Node summary to the next system prompt: prefer file tools, confirm encoding on garbled text, investigate failures first, avoid expanding scope without confirmation, and rely on the actual environment.',
+        guidanceNote: 'Arbitrary prompt editing is not offered. When off, neither rules nor the Node summary are injected, and nothing is updated by appending session messages; saved session history is unchanged.',
+        guidanceToggleLabel: 'Short development guidance',
         nodeTitle: 'Node and nvm',
         nodeDesc: 'Shows actual PATH resolution, the nvm link and real usable version directories. The plugin never changes nvm or PATH.',
         nodeObservedAt: 'Node observation time',
@@ -413,6 +421,8 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null);
       const [guardSaving, setGuardSaving] = React.useState(false);
       const [guardNotice, setGuardNotice] = React.useState(null);
+      const [guidanceSaving, setGuidanceSaving] = React.useState(false);
+      const [guidanceNotice, setGuidanceNotice] = React.useState(null);
       const [backupInput, setBackupInput] = React.useState('');
       const [backupDirty, setBackupDirty] = React.useState(false);
       const [backupBusy, setBackupBusy] = React.useState(null);
@@ -445,6 +455,7 @@ window.__ModuleLoader__.load({
       const onRefresh = () => {
         setNotice(null);
         setGuardNotice(null);
+        setGuidanceNotice(null);
         setBackupNotice(null);
         const controller = new AbortController();
         void load(controller.signal, { refresh: true });
@@ -546,6 +557,47 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const onToggleGuidance = async () => {
+        if (guidanceSaving || state.phase !== 'ready') return;
+        const desired = !state.data.config.features.guidance;
+        setGuidanceSaving(true);
+        setGuidanceNotice(null);
+        try {
+          let response;
+          try {
+            response = await fetch('/dsh-windows-dev-env/settings', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify({ guidance: desired }),
+            });
+          } catch (error) {
+            const recovered = await waitForDesired('guidance', desired);
+            if (recovered) {
+              setState({ phase: 'ready', data: recovered, error: null });
+              setGuidanceNotice({ kind: 'saved' });
+              return;
+            }
+            throw error;
+          }
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch {
+            payload = null;
+          }
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+          }
+          const latest = (await waitForDesired('guidance', desired)) ?? await fetchStatus();
+          setState({ phase: 'ready', data: latest, error: null });
+          setGuidanceNotice({ kind: 'saved' });
+        } catch (error) {
+          setGuidanceNotice({ kind: 'error', message: errorMessage(error) });
+        } finally {
+          setGuidanceSaving(false);
+        }
+      };
+
       const waitForConfig = async (predicate) => {
         for (let attempt = 0; attempt < 20; attempt += 1) {
           await wait(100);
@@ -607,6 +659,7 @@ window.__ModuleLoader__.load({
       const feature = isReady ? data.effective?.pythonUtf8 : null;
       const requested = isReady ? data.config?.features?.pythonUtf8 === true : false;
       const guardEnabled = isReady ? data.config?.features?.encodingGuard === true : false;
+      const guidanceEnabled = isReady ? data.config?.features?.guidance === true : false;
       const node = isReady ? data.node : null;
 
       return h('section', { style: styles.page, 'data-testid': 'dsh-wde-settings' },
@@ -693,6 +746,28 @@ window.__ModuleLoader__.load({
           guardSaving ? h('p', { style: styles.hint, role: 'status' }, t('saving')) : null,
           guardNotice?.kind === 'saved' ? h('p', { style: styles.success, role: 'status' }, t('saved')) : null,
           guardNotice?.kind === 'error' ? h('p', { style: styles.error, role: 'alert' }, `${t('saveFailed')}: ${guardNotice.message}`) : null,
+        ) : null,
+        isReady ? h('div', { style: styles.card, 'data-testid': 'dsh-wde-guidance-card' },
+          h('div', { style: styles.spread },
+            h('div', { style: { display: 'grid', gap: '4px' } },
+              h('h3', { style: styles.sectionTitle }, t('guidanceTitle')),
+              h('p', { style: styles.hint }, t('guidanceDesc')),
+            ),
+            h('button', {
+              type: 'button',
+              role: 'switch',
+              'aria-checked': guidanceEnabled,
+              'aria-label': t('guidanceToggleLabel'),
+              disabled: guidanceSaving,
+              onClick: onToggleGuidance,
+              style: { ...styles.switchButton, ...(guidanceEnabled ? styles.switchButtonOn : null), opacity: guidanceSaving ? 0.6 : 1 },
+              'data-testid': 'dsh-wde-guidance-toggle',
+            }, h('span', { style: styles.switchKnob })),
+          ),
+          h('p', { style: styles.hint }, t('guidanceNote')),
+          guidanceSaving ? h('p', { style: styles.hint, role: 'status' }, t('saving')) : null,
+          guidanceNotice?.kind === 'saved' ? h('p', { style: styles.success, role: 'status' }, t('saved')) : null,
+          guidanceNotice?.kind === 'error' ? h('p', { style: styles.error, role: 'alert' }, `${t('saveFailed')}: ${guidanceNotice.message}`) : null,
         ) : null,
         isReady && node ? h(NodeCard, {
           t,

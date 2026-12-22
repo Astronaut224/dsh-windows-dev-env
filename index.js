@@ -13,6 +13,12 @@ import { buildHostStatus } from './src/status.js';
 import { HttpError, registerGetRoute, registerPostRoute, ROUTE_PREFIX } from './src/http.js';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
+import {
+  GUIDANCE_SECTION_NAME,
+  GUIDANCE_TEXT,
+  NODE_SUMMARY_SECTION_NAME,
+  createNodeSummaryProjector,
+} from './src/guidance.js';
 
 export const name = 'dsh-windows-dev-env';
 
@@ -43,7 +49,46 @@ export function apply(ctx, rawConfig) {
   const parsed = normalizeConfig(rawConfig);
   const runtime = createRuntime(parsed.config.features);
   const nodeProbe = createNodeProbe();
+  const nodeSummary = createNodeSummaryProjector();
+  const backupPath = parsed.config.node.backupPath;
+  const refreshNode = async () => {
+    try {
+      await nodeProbe.get({ refresh: true, backupPath });
+    } catch {
+      // A diagnostic failure must never break an agent event or a tool result.
+    }
+  };
   ctx.effect(() => () => runtime.dispose(), 'dsh-windows-dev-env: runtime policies');
+
+  if (parsed.config.features.guidance) {
+    void nodeProbe.get({ backupPath }).catch(() => {});
+    ctx.effect(() => ctx.on('agent/created', async () => {
+      await refreshNode();
+    }), 'dsh-windows-dev-env: Node observation at session start');
+    ctx.effect(() => ctx.on('tools/post-execute', async (exec, _result, next) => {
+      const decision = await next();
+      // A local PowerShell command may run nvm, alter PATH or install Node.
+      // Refresh off the result path; the next prompt assembly sees new facts.
+      if (exec.host === undefined && exec.name === 'pwsh') await refreshNode();
+      return decision;
+    }), 'dsh-windows-dev-env: Node observation after local commands');
+
+    ctx.inject(['systemPrompt'], (promptHost) => {
+      promptHost.effect(() => promptHost.systemPrompt.section({
+        name: GUIDANCE_SECTION_NAME,
+        order: promptHost.systemPrompt.getSectionOrder('TOOL_EDIT') + 25,
+        text: GUIDANCE_TEXT,
+      }), 'dsh-windows-dev-env: development guidance');
+      promptHost.effect(() => promptHost.systemPrompt.section({
+        name: NODE_SUMMARY_SECTION_NAME,
+        order: promptHost.systemPrompt.getSectionOrder('TOOL_EDIT') + 26,
+        text: () => {
+          void nodeProbe.get({ backupPath }).catch(() => {});
+          return nodeSummary.project(nodeProbe.peek());
+        },
+      }), 'dsh-windows-dev-env: dynamic Node summary');
+    });
+  }
 
   if (parsed.config.features.encodingGuard) {
     ctx.effect(() => ctx.on('tools/pre-execute', async (exec, next) => {

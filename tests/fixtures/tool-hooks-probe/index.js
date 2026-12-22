@@ -16,7 +16,7 @@ async function readJson(request) {
 }
 
 export function apply(ctx) {
-  ctx.inject(['webServer', 'tools', 'agents', 'agentPresets'], (host) => {
+  ctx.inject(['webServer', 'tools', 'agents', 'agentPresets', 'systemPrompt'], (host) => {
     host.effect(() => host.webServer.register({
       kind: 'exact',
       path: '/__dsh-wde-hooks/run',
@@ -34,7 +34,7 @@ export function apply(ctx) {
           handle = await host.agents.create({
             sessionId: `wde-hooks-${randomUUID()}`,
             meta: { cwd: process.cwd(), agentPreset: preset.id },
-            agentOptions: {},
+            agentOptions: { provider: 'probe', model: 'probe' },
             setup: async (agentCtx) => { await presets.mount(agentCtx, preset.id); },
           });
           const batch = await host.tools.execute({
@@ -51,5 +51,36 @@ export function apply(ctx) {
         }
       },
     }), 'dsh-wde-tool-hooks-probe: invoke tool');
+
+    host.effect(() => host.webServer.register({
+      kind: 'exact',
+      path: '/__dsh-wde-hooks/prompt',
+      handler: async (request, response) => {
+        if (request.method !== 'GET') return send(response, 405, { ok: false });
+        let handle;
+        try {
+          const presets = host.get('agentPresets');
+          const preset = await presets.resolve(undefined);
+          handle = await host.agents.create({
+            sessionId: `wde-prompt-${randomUUID()}`,
+            meta: { cwd: process.cwd(), agentPreset: preset.id },
+            agentOptions: { provider: 'probe', model: 'probe' },
+            setup: async (agentCtx) => { await presets.mount(agentCtx, preset.id); },
+          });
+          // Give an observation scheduled by agent/created a chance to land.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          const assembly = await host.systemPrompt.assemble({ agent: handle.agent, session: handle.agent.session, scope: handle.agent });
+          send(response, 200, {
+            ok: true,
+            sections: assembly.sections.map((section) => ({ name: section.name, text: section.text })),
+            updates: assembly.systemUpdates(false).map((update) => update.message.content),
+          });
+        } catch (error) {
+          send(response, 500, { ok: false, error: { code: error?.code ?? 'PROMPT_PROBE_FAILED', message: error instanceof Error ? error.message : String(error) } });
+        } finally {
+          if (handle) await handle.dispose().catch(() => {});
+        }
+      },
+    }), 'dsh-wde-tool-hooks-probe: assemble prompt');
   });
 }

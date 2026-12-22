@@ -162,6 +162,10 @@ export function createNodeProbe({ env = process.env, ttlMs = 1500, now = () => D
   let pending = null;
   let pendingKey = null;
   return {
+    /** Synchronous last observation for prompt assembly; never triggers I/O. */
+    peek() {
+      return cache?.value ?? null;
+    },
     async get({ refresh = false, backupPath = null } = {}) {
       const key = backupPath === null || backupPath === undefined ? '' : String(backupPath);
       if (!refresh && cache && cache.key === key && now() - cache.at < ttlMs) return cache.value;
