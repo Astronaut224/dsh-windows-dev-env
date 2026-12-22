@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SUPPORTED_DSH_VERSION } from './constants.js';
+import { defaultConfig } from './config.js';
 
 function readJson(url) {
   try {
@@ -22,8 +23,17 @@ export function readDshVersion(env = process.env) {
   return typeof pkg?.version === 'string' ? pkg.version : null;
 }
 
-export function buildHostStatus({ env = process.env, now = () => new Date(), platform = process.platform } = {}) {
+export function buildHostStatus({
+  env = process.env,
+  now = () => new Date(),
+  platform = process.platform,
+  runtime = null,
+  config = defaultConfig(),
+  configErrors = [],
+  hasConfigEditor = false,
+} = {}) {
   const plugin = readPluginPackage();
+  const observed = runtime?.snapshot(env) ?? { environment: {}, features: {} };
   return {
     ok: platform === 'win32',
     plugin: {
@@ -42,9 +52,17 @@ export function buildHostStatus({ env = process.env, now = () => new Date(), pla
       settingsSection: true,
       hostStatus: true,
       webServer: true,
-      configEditor: false,
-      runtimePolicies: false,
+      configEditor: hasConfigEditor,
+      runtimePolicies: Boolean(runtime),
+      policies: { pythonUtf8: Boolean(runtime?.capabilities?.pythonUtf8) },
     },
+    config: {
+      version: config.schemaVersion,
+      features: config.features,
+      errors: configErrors,
+    },
+    effective: observed.features,
+    environment: observed.environment,
     observedAt: now().toISOString(),
   };
 }

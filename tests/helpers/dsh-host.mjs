@@ -28,6 +28,11 @@ export function dshEnvironment(home, extra = {}) {
   environment.ELECTRON_RUN_AS_NODE = '1';
   environment.DSH_HOME = home;
   environment.CI = '1';
+  // Hermetic policy tests: start without an ambient Python encoding override.
+  // A test that needs one passes it through extraEnv.
+  delete environment.PYTHONUTF8;
+  delete environment.PYTHONIOENCODING;
+  delete environment.PYTHONLEGACYWINDOWSSTDIO;
   return { ...environment, ...extra };
 }
 
@@ -89,10 +94,10 @@ export async function authenticatedFetch(server, path, init = {}, auth = null) {
   return fetch(new URL(path, `${server.url}/`), { ...init, headers });
 }
 
-export async function startWebProfile(home, name, { timeout = 45_000 } = {}) {
+export async function startWebProfile(home, name, { timeout = 45_000, extraEnv = {} } = {}) {
   const { executable, bin } = dshRuntime();
   const child = spawn(executable, [bin, '--profile', name, '--no-open', '--host', '127.0.0.1', '--port', '0'], {
-    env: dshEnvironment(home),
+    env: dshEnvironment(home, extraEnv),
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
