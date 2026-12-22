@@ -64,7 +64,9 @@ test('PowerShell page status and validation report the actual executor without c
     assert.equal(ps.validationPolicy.runsWithCurrentUser, true);
     assert.equal(status.capabilities.powershell.available, true);
     assert.equal(status.capabilities.powershell.validation, true);
-    assert.equal(status.capabilities.powershell.takeover, false, 'this slice does not offer takeover');
+    assert.equal(status.capabilities.powershell.takeover, true, 'the supported temp profile offers takeover through the official config editor');
+    assert.equal(status.powershell.control.state, 'following');
+    assert.equal(status.powershell.control.mode, 'follow');
 
     let before = await officialState(server, auth);
     const beforeConfig = JSON.stringify(before.entries[0].config);
@@ -121,7 +123,7 @@ test('PowerShell page status and validation report the actual executor without c
     assert.equal(non7.actual.validation.edition, 'Desktop');
     assert.match(non7.actual.validation.version, /^5\.1\./);
     assert.equal(non7.actual.validation.valid, false);
-    assert.equal(status.capabilities.powershell.takeover, false);
+    assert.equal(status.capabilities.powershell.takeover, true);
     after = await officialState(server, auth);
     assert.equal(after.entries[0].config.pwshPath, winps, 'observation does not secretly substitute a Core 7 path');
   } catch (error) {

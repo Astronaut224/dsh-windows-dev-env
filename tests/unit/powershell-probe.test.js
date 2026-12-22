@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import {
   classifyPowerShellOutput,
   discoverPowerShellCandidates,
+  evaluatePowerShellControl,
   observePowerShellExecutor,
   probePowerShellExecutable,
 } from '../../src/powershell-probe.js';
@@ -89,4 +90,39 @@ test('executor observation reports the actual path, configured source, candidate
   assert.equal(missing.reason, 'executor-unavailable');
   const candidates = await discoverPowerShellCandidates({ actualPath: pwsh });
   assert.ok(candidates.includes(pwsh));
+});
+
+test('control evaluation separates following, effective, pending, invalid, external modification and unavailable', () => {
+  const path = 'C:\\pwsh-7\\pwsh.exe';
+  const observation = {
+    available: true,
+    executor: { supported: true },
+    actual: {
+      path,
+      declaredPath: path,
+      validation: { valid: true, status: 'valid-core7', edition: 'Core', version: '7.7.1' },
+    },
+  };
+  const follow = { mode: 'follow', ownedPath: null, originalPath: null, originalWasSet: false };
+  const specified = { mode: 'specified', ownedPath: path, originalPath: 'C:\\old\\pwsh.exe', originalWasSet: true };
+  assert.equal(evaluatePowerShellControl({ observation, intent: follow, canWrite: true }).state, 'following');
+  const effective = evaluatePowerShellControl({ observation, intent: specified, canWrite: true });
+  assert.equal(effective.state, 'effective');
+  assert.equal(effective.supported, true);
+  assert.equal(effective.canFollow, true);
+  assert.equal(evaluatePowerShellControl({ observation, intent: specified, canWrite: false }).state, 'unavailable');
+  assert.equal(evaluatePowerShellControl({ observation, intent: specified, canWrite: false }).reason, 'config-editor-unavailable');
+  assert.equal(evaluatePowerShellControl({
+    observation: { ...observation, actual: { ...observation.actual, declaredPath: 'C:\\other\\pwsh.exe' } },
+    intent: specified, canWrite: true,
+  }).state, 'external-modified');
+  assert.equal(evaluatePowerShellControl({
+    observation: { ...observation, actual: { ...observation.actual, validation: { valid: false, status: 'not-found' } } },
+    intent: specified, canWrite: true,
+  }).state, 'invalid');
+  assert.equal(evaluatePowerShellControl({
+    observation: { ...observation, actual: { ...observation.actual, path: 'C:\\old\\pwsh.exe' } },
+    intent: specified, canWrite: true,
+  }).state, 'pending');
+  assert.equal(evaluatePowerShellControl({ observation: { available: false, reason: 'executor-unavailable' }, intent: specified, canWrite: true }).state, 'unavailable');
 });

@@ -90,6 +90,24 @@ window.__ModuleLoader__.load({
         psValidationFailed: '验证请求失败',
         psNoSaveNote: '验证结果不会写入插件配置或官方执行器配置。',
         psAutoHint: '已预填探测到的候选；仍需实际验证。',
+        psControlLabel: 'PowerShell 路径控制',
+        psControlFollowing: '跟随 DSH：插件不写入官方配置，只显示实际值。',
+        psControlEffective: '指定路径已生效：官方执行器当前使用你保存并验证的 PowerShell。',
+        psControlPending: '已写入官方配置，但官方执行器尚未实际使用该路径；正在等待生效。',
+        psControlInvalid: '已保存的指定路径当前失效或不再满足条件。插件不会自动切回跟随；请修复后重新验证，或明确切回跟随。',
+        psControlExternal: '官方配置已被外部修改，与插件上次写入的路径不同。插件已停止覆盖；如需继续，请明确重新应用一个已验证路径。',
+        psControlUnavailable: '当前 DSH 无法确认可写入的官方 PowerShell 配置，接管不可用；仍保留检测与校验。',
+        psOwnedPath: '插件上次写入',
+        psOriginal: '接管前官方值',
+        psOriginalUnset: '未设置（自动解析）',
+        psApply: '保存并接管',
+        psApplying: '正在应用…',
+        psFollow: '切回跟随 DSH',
+        psRestoring: '正在恢复…',
+        psApplyNote: '只有上方验证通过后才可应用。应用前会再次验证，并通过 DSH 配置服务写入官方 pwshPath。',
+        psApplySaved: '路径已写入官方配置；实际状态已重新检查。',
+        psFollowSaved: '已切回跟随 DSH，并恢复接管前的官方值或自动解析。',
+        psActionFailed: '操作失败',
         nodeTitle: 'Node 与 nvm',
         nodeDesc: '展示实际 PATH 解析、nvm 软链与真实可用的版本目录。插件不会修改 nvm 或 PATH。',
         nodeObservedAt: 'Node 状态观测时间',
@@ -217,6 +235,24 @@ window.__ModuleLoader__.load({
         psValidationFailed: 'Validation request failed',
         psNoSaveNote: 'Validation results are not written to plugin config or official executor config.',
         psAutoHint: 'A discovered candidate is prefilled; it still requires real validation.',
+        psControlLabel: 'PowerShell path control',
+        psControlFollowing: 'Following DSH: the plugin does not write official config and only reports actual facts.',
+        psControlEffective: 'Specified path is effective: the official executor is using the PowerShell you saved and validated.',
+        psControlPending: 'The official config has been written, but the official executor is not yet using that path; waiting for it to take effect.',
+        psControlInvalid: 'The saved specified path is currently invalid or no longer qualifies. The plugin will not silently return to following; repair and validate it again, or explicitly switch back to following.',
+        psControlExternal: 'Official config was changed externally and differs from the path last written by the plugin. The plugin has stopped overwriting it; explicitly reapply a validated path to continue.',
+        psControlUnavailable: 'DSH cannot confirm writable official PowerShell configuration, so takeover is unavailable; detection and validation remain available.',
+        psOwnedPath: 'Last written by plugin',
+        psOriginal: 'Original official value before takeover',
+        psOriginalUnset: 'Not set (automatic resolution)',
+        psApply: 'Save and take over',
+        psApplying: 'Applying…',
+        psFollow: 'Switch back to following DSH',
+        psRestoring: 'Restoring…',
+        psApplyNote: 'Apply is available only after validation succeeds above. It validates again before writing the official pwshPath through the DSH configuration service.',
+        psApplySaved: 'Path written to official config; effective state was checked again.',
+        psFollowSaved: 'Switched back to following DSH and restored the pre-takeover official value or automatic resolution.',
+        psActionFailed: 'Action failed',
         nodeTitle: 'Node and nvm',
         nodeDesc: 'Shows actual PATH resolution, the nvm link and real usable version directories. The plugin never changes nvm or PATH.',
         nodeObservedAt: 'Node observation time',
@@ -427,7 +463,7 @@ window.__ModuleLoader__.load({
       return text;
     }
 
-    function PowerShellCard({ t, powershell, input, busy, result, onInput, onUseCandidate, onValidate }) {
+    function PowerShellCard({ t, powershell, input, busy, result, control, actionBusy, actionNotice, onInput, onUseCandidate, onValidate, onApply, onFollow }) {
       const ps = powershell ?? { available: false, reason: 'executor-unavailable', candidates: [] };
       const actual = ps.actual;
       const validation = actual?.validation;
@@ -436,6 +472,20 @@ window.__ModuleLoader__.load({
         ? t('psSourceConfigured')
         : actual?.source === 'auto' ? t('psSourceAuto') : t('psSourceUnknown');
       const autoHint = input !== '' && !result && candidates[0] && input.toLowerCase() === candidates[0].toLowerCase();
+      const ctrl = control ?? { supported: false, mode: 'follow', state: 'unavailable', reason: 'unknown' };
+      const controlKey = {
+        following: 'psControlFollowing',
+        effective: 'psControlEffective',
+        pending: 'psControlPending',
+        invalid: 'psControlInvalid',
+        'external-modified': 'psControlExternal',
+        unavailable: 'psControlUnavailable',
+      }[ctrl.state] ?? 'psControlUnavailable';
+      const controlStyle = ['following', 'effective'].includes(ctrl.state)
+        ? styles.success
+        : ['pending', 'external-modified', 'unavailable'].includes(ctrl.state) ? styles.warning : styles.error;
+      const canApply = Boolean(ctrl.supported && result?.validation?.valid === true);
+      const canFollow = Boolean(ctrl.supported && ctrl.mode === 'specified');
       return h('div', { style: styles.card, 'data-testid': 'dsh-wde-powershell-card' },
         h('div', { style: { display: 'grid', gap: '4px' } },
           h('h3', { style: styles.sectionTitle }, t('powershellTitle')),
@@ -479,6 +529,30 @@ window.__ModuleLoader__.load({
             : h('p', { style: styles.hint }, t('psNoCandidates')),
         ) : null,
         h('div', { style: { display: 'grid', gap: '8px', borderTop: '1px solid var(--dsw-alias-border-l1)', paddingTop: '12px' } },
+          h('h4', { style: styles.sectionTitle }, t('psControlLabel')),
+          h('p', {
+            style: controlStyle,
+            role: 'status',
+            'data-testid': 'dsh-wde-powershell-control',
+            'data-state': ctrl.state,
+            'data-mode': ctrl.mode,
+          }, `${t(controlKey)}${!ctrl.supported && ctrl.reason ? ` (${ctrl.reason})` : ''}`),
+          ctrl.ownedPath ? h('p', { style: styles.hint }, `${t('psOwnedPath')}: ${ctrl.ownedPath}`) : null,
+          ctrl.mode === 'specified' ? h('p', { style: styles.hint }, `${t('psOriginal')}: ${ctrl.originalWasSet ? ctrl.originalPath : t('psOriginalUnset')}`) : null,
+          actionNotice?.kind === 'error' ? h('p', { style: styles.error, role: 'alert', 'data-testid': 'dsh-wde-powershell-action' }, `${t('psActionFailed')}: ${actionNotice.message}`) : null,
+          actionNotice?.kind === 'applied' ? h('p', { style: styles.success, role: 'status', 'data-testid': 'dsh-wde-powershell-action' }, t('psApplySaved')) : null,
+          actionNotice?.kind === 'followed' ? h('p', { style: styles.success, role: 'status', 'data-testid': 'dsh-wde-powershell-action' }, t('psFollowSaved')) : null,
+          canFollow ? h('div', { style: styles.inlineButtons },
+            h('button', {
+              type: 'button',
+              style: { ...styles.button, opacity: actionBusy !== null || busy ? 0.6 : 1 },
+              disabled: actionBusy !== null || busy,
+              onClick: onFollow,
+              'data-testid': 'dsh-wde-powershell-follow',
+            }, actionBusy === 'follow' ? t('psRestoring') : t('psFollow')),
+          ) : null,
+        ),
+        h('div', { style: { display: 'grid', gap: '8px', borderTop: '1px solid var(--dsw-alias-border-l1)', paddingTop: '12px' } },
           h('h4', { style: styles.sectionTitle }, t('psManualTitle')),
           h('p', { style: styles.hint }, t('psManualDesc')),
           h('input', {
@@ -495,11 +569,18 @@ window.__ModuleLoader__.load({
           h('div', { style: styles.inlineButtons },
             h('button', {
               type: 'button',
-              style: { ...styles.button, opacity: busy ? 0.6 : 1 },
-              disabled: busy,
+              style: { ...styles.button, opacity: busy || actionBusy !== null ? 0.6 : 1 },
+              disabled: busy || actionBusy !== null,
               onClick: onValidate,
               'data-testid': 'dsh-wde-powershell-validate',
             }, busy ? t('psValidating') : t('psValidate')),
+            canApply ? h('button', {
+              type: 'button',
+              style: { ...styles.button, opacity: actionBusy !== null || busy ? 0.6 : 1 },
+              disabled: actionBusy !== null || busy,
+              onClick: onApply,
+              'data-testid': 'dsh-wde-powershell-apply',
+            }, actionBusy === 'apply' ? t('psApplying') : t('psApply')) : null,
           ),
           result?.error ? h('p', { style: styles.error, role: 'alert', 'data-testid': 'dsh-wde-powershell-result', 'data-status': 'request-failed' }, `${t('psValidationFailed')}: ${result.error}`) : null,
           result?.validation ? h('p', {
@@ -508,6 +589,7 @@ window.__ModuleLoader__.load({
             'data-testid': 'dsh-wde-powershell-result',
             'data-status': result.validation.status,
           }, describePowerShellValidation(t, result.validation)) : null,
+          canApply ? h('p', { style: styles.hint }, t('psApplyNote')) : null,
           h('p', { style: styles.hint }, t('psNoSaveNote')),
         ),
       );
@@ -612,6 +694,8 @@ window.__ModuleLoader__.load({
       const [psDirty, setPsDirty] = React.useState(false);
       const [psBusy, setPsBusy] = React.useState(false);
       const [psResult, setPsResult] = React.useState(null);
+      const [psActionBusy, setPsActionBusy] = React.useState(null);
+      const [psActionNotice, setPsActionNotice] = React.useState(null);
 
       const load = React.useCallback(async (signal, { refresh = false } = {}) => {
         setState((current) => ({ phase: 'loading', data: current.data, error: null }));
@@ -648,6 +732,7 @@ window.__ModuleLoader__.load({
         setGuidanceNotice(null);
         setBackupNotice(null);
         setPsResult(null);
+        setPsActionNotice(null);
         const controller = new AbortController();
         void load(controller.signal, { refresh: true });
       };
@@ -818,6 +903,107 @@ window.__ModuleLoader__.load({
           setPsResult({ error: errorMessage(error) });
         } finally {
           setPsBusy(false);
+        }
+      };
+
+      const waitForPowerShell = async (predicate) => {
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          await wait(100);
+          try {
+            const candidate = await fetchStatus();
+            if (predicate(candidate.powershell?.control ?? {})) return candidate;
+          } catch {
+            // The plugin is being reloaded by the configuration change.
+          }
+        }
+        return null;
+      };
+
+      const applyPowerShell = async () => {
+        const validation = psResult?.validation;
+        if (!validation?.valid || psActionBusy || state.phase !== 'ready') return;
+        setPsActionBusy('apply');
+        setPsActionNotice(null);
+        try {
+          let response;
+          try {
+            response = await fetch('/dsh-windows-dev-env/powershell/apply', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify({ path: validation.path }),
+            });
+          } catch (error) {
+            const recovered = await waitForPowerShell((control) => control.mode === 'specified' && control.ownedPath === validation.path);
+            if (recovered) {
+              setState({ phase: 'ready', data: recovered, error: null });
+              setPsActionNotice({ kind: 'applied' });
+              return;
+            }
+            throw error;
+          }
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch {
+            payload = null;
+          }
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+          }
+          const desired = payload.saved?.path ?? validation.path;
+          const latest = (await waitForPowerShell((control) => control.mode === 'specified' && control.ownedPath === desired))
+            ?? await fetchStatus(undefined, { refresh: true });
+          setState({ phase: 'ready', data: latest, error: null });
+          setPsActionNotice({ kind: 'applied' });
+        } catch (error) {
+          setPsActionNotice({ kind: 'error', message: errorMessage(error) });
+        } finally {
+          setPsActionBusy(null);
+        }
+      };
+
+      const followPowerShell = async () => {
+        if (psActionBusy || state.phase !== 'ready') return;
+        setPsActionBusy('follow');
+        setPsActionNotice(null);
+        try {
+          let response;
+          try {
+            response = await fetch('/dsh-windows-dev-env/powershell/follow', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: '{}',
+            });
+          } catch (error) {
+            const recovered = await waitForPowerShell((control) => control.mode === 'follow');
+            if (recovered) {
+              setState({ phase: 'ready', data: recovered, error: null });
+              setPsActionNotice({ kind: 'followed' });
+              setPsResult(null);
+              setPsDirty(false);
+              return;
+            }
+            throw error;
+          }
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch {
+            payload = null;
+          }
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(payload?.error?.message || `HTTP ${response.status}`);
+          }
+          const latest = (await waitForPowerShell((control) => control.mode === 'follow'))
+            ?? await fetchStatus(undefined, { refresh: true });
+          setState({ phase: 'ready', data: latest, error: null });
+          setPsActionNotice({ kind: 'followed' });
+          setPsResult(null);
+          setPsDirty(false);
+        } catch (error) {
+          setPsActionNotice({ kind: 'error', message: errorMessage(error) });
+        } finally {
+          setPsActionBusy(null);
         }
       };
 
@@ -998,9 +1184,14 @@ window.__ModuleLoader__.load({
           input: psInput,
           busy: psBusy,
           result: psResult,
+          control: data.powershell?.control,
+          actionBusy: psActionBusy,
+          actionNotice: psActionNotice,
           onInput: (value) => { setPsDirty(true); setPsInput(value); setPsResult(null); },
           onUseCandidate: (value) => { setPsDirty(true); setPsInput(value); setPsResult(null); },
           onValidate: () => { void validatePowerShell(); },
+          onApply: () => { void applyPowerShell(); },
+          onFollow: () => { void followPowerShell(); },
         }) : null,
         isReady && node ? h(NodeCard, {
           t,

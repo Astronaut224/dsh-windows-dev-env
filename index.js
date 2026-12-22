@@ -1,8 +1,13 @@
 import { assertSupportedPlatform } from './src/platform.js';
-import { normalizeConfig, setNodeBackup, updateSettings } from './src/config.js';
+import { normalizeConfig, setNodeBackup, setPowerShellIntent, updateSettings } from './src/config.js';
 import { createRuntime } from './src/policy.js';
 import { createNodeProbe } from './src/node-probe.js';
-import { createPowerShellProbe, probePowerShellExecutable } from './src/powershell-probe.js';
+import {
+  createPowerShellProbe,
+  evaluatePowerShellControl,
+  isSupportedPowerShellExecutor,
+  probePowerShellExecutable,
+} from './src/powershell-probe.js';
 import { validateNodeExecutable } from './src/executable.js';
 import {
   ENCODING_WARNING_MARKER,
@@ -22,6 +27,25 @@ import {
 } from './src/guidance.js';
 
 export const name = 'dsh-windows-dev-env';
+
+const OFFICIAL_PWSH_NAME = '@deepseek-ai/dsh-pwsh-sandbox';
+
+function findOfficialPowerShellEntry(editor) {
+  if (typeof editor?.entries !== 'function' || typeof editor.edit !== 'function') return null;
+  try {
+    const entries = editor.entries().filter((entry) => entry.options?.name === OFFICIAL_PWSH_NAME && entry.options?.disabled !== true);
+    return entries.length === 1 ? entries[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+function powershellWriteContext(ctx) {
+  const editor = ctx.get('configEditor');
+  const shell = ctx.get('shell');
+  const officialEntry = findOfficialPowerShellEntry(editor);
+  return { editor, shell, officialEntry, canWrite: Boolean(editor && officialEntry && isSupportedPowerShellExecutor(shell)) };
+}
 
 async function resolveReadPath(ctx, exec) {
   if (exec.name !== 'read' || exec.host !== undefined) return null;
@@ -146,13 +170,22 @@ export function apply(ctx, rawConfig) {
           shell: ctx.get('shell'),
           refresh: url.searchParams.get('refresh') === '1',
         });
+        const writeContext = powershellWriteContext(ctx);
+        const controlled = {
+          ...powershell,
+          control: evaluatePowerShellControl({
+            observation: powershell,
+            intent: parsed.config.powershell,
+            canWrite: writeContext.canWrite,
+          }),
+        };
         return buildHostStatus({
           runtime,
           config: parsed.config,
           configErrors: parsed.errors,
           hasConfigEditor: Boolean(ctx.get('configEditor') && ctx.fiber?.entry),
           node,
-          powershell,
+          powershell: controlled,
         });
       }),
       'dsh-windows-dev-env: status route',
@@ -207,6 +240,108 @@ export function apply(ctx, rawConfig) {
         return { validation: await probePowerShellExecutable(body.path) };
       }),
       'dsh-windows-dev-env: PowerShell validation route',
+    );
+
+    host.effect(
+      () => registerPostRoute(host.webServer, `${ROUTE_PREFIX}/powershell/apply`, async (body) => {
+        if (typeof body.path !== 'string' || body.path.trim() === '') {
+          throw new HttpError(400, 'INVALID_POWERSHELL_PATH', 'PowerShell path must be a non-empty string');
+        }
+        const { editor, entry: ownEntry } = requireEditor();
+        const shell = ctx.get('shell');
+        const officialEntry = findOfficialPowerShellEntry(editor);
+        if (!officialEntry || !isSupportedPowerShellExecutor(shell)) {
+          throw new HttpError(409, 'POWERSHELL_TAKEOVER_UNAVAILABLE', 'This DSH profile does not expose the supported official PowerShell executor configuration');
+        }
+        // Revalidate immediately before writing; a previous manual validation
+        // is never trusted as proof that the executable still works.
+        const validation = await probePowerShellExecutable(body.path);
+        if (!validation.valid) {
+          throw new HttpError(422, 'POWERSHELL_PATH_INVALID', validation.message ?? 'PowerShell 7.x Core validation failed', { validation });
+        }
+        const target = validation.path;
+        const declaredBefore = shell.config.pwshPath.get();
+        const priorIntent = parsed.config.powershell;
+        let originalWasSet;
+        let originalPath;
+        if (priorIntent.mode === 'specified') {
+          originalWasSet = priorIntent.originalWasSet === true;
+          originalPath = originalWasSet ? priorIntent.originalPath : null;
+        } else {
+          originalWasSet = typeof declaredBefore === 'string' && declaredBefore.trim() !== '';
+          originalPath = originalWasSet ? declaredBefore : null;
+        }
+        const nextIntent = { mode: 'specified', ownedPath: target, originalWasSet, originalPath };
+        setPowerShellIntent(rawConfig ?? {}, nextIntent);
+        let officialEdited = false;
+        try {
+          await editor.edit(officialEntry, (current) => ({ ...current, pwshPath: target }));
+          officialEdited = true;
+          const observation = await powershellProbe.get({ shell: ctx.get('shell'), refresh: true });
+          const control = evaluatePowerShellControl({ observation, intent: nextIntent, canWrite: true });
+          await editor.edit(ownEntry, (current) => setPowerShellIntent(current ?? {}, nextIntent));
+          return { saved: { path: target, validation }, control };
+        } catch (error) {
+          if (officialEdited) {
+            try {
+              const currentOfficial = findOfficialPowerShellEntry(editor);
+              if (currentOfficial) {
+                await editor.edit(currentOfficial, (current) => {
+                  if (originalWasSet) return { ...current, pwshPath: originalPath };
+                  const next = { ...current };
+                  delete next.pwshPath;
+                  return next;
+                });
+              }
+            } catch {
+              // The original apply failure stays primary; the page will expose
+              // any remaining mismatch on its next observation.
+            }
+          }
+          throw new HttpError(500, 'POWERSHELL_APPLY_FAILED', error instanceof Error ? error.message : String(error));
+        }
+      }),
+      'dsh-windows-dev-env: PowerShell takeover route',
+    );
+
+    host.effect(
+      () => registerPostRoute(host.webServer, `${ROUTE_PREFIX}/powershell/follow`, async () => {
+        const intent = parsed.config.powershell;
+        if (intent.mode !== 'specified') return { alreadyFollowing: true };
+        const { editor, entry: ownEntry } = requireEditor();
+        const shell = ctx.get('shell');
+        const officialEntry = findOfficialPowerShellEntry(editor);
+        if (!officialEntry || !isSupportedPowerShellExecutor(shell)) {
+          throw new HttpError(409, 'POWERSHELL_TAKEOVER_UNAVAILABLE', 'This DSH profile does not expose the supported official PowerShell executor configuration');
+        }
+        const { ownedPath, originalWasSet, originalPath } = intent;
+        let officialEdited = false;
+        try {
+          await editor.edit(officialEntry, (current) => {
+            if (originalWasSet) return { ...current, pwshPath: originalPath };
+            const next = { ...current };
+            delete next.pwshPath;
+            return next;
+          });
+          officialEdited = true;
+          const nextIntent = { mode: 'follow', ownedPath: null, originalPath: null, originalWasSet: false };
+          const observation = await powershellProbe.get({ shell: ctx.get('shell'), refresh: true });
+          const control = evaluatePowerShellControl({ observation, intent: nextIntent, canWrite: true });
+          await editor.edit(ownEntry, (current) => setPowerShellIntent(current ?? {}, nextIntent));
+          return { restored: { originalWasSet, originalPath }, control };
+        } catch (error) {
+          if (officialEdited) {
+            try {
+              const currentOfficial = findOfficialPowerShellEntry(editor);
+              if (currentOfficial) await editor.edit(currentOfficial, (current) => ({ ...current, pwshPath: ownedPath }));
+            } catch {
+              // Leave the original failure visible; the page does not invent success.
+            }
+          }
+          throw new HttpError(500, 'POWERSHELL_FOLLOW_FAILED', error instanceof Error ? error.message : String(error));
+        }
+      }),
+      'dsh-windows-dev-env: PowerShell follow route',
     );
   });
 }

@@ -10,6 +10,13 @@ export const POWERSHELL_PROBE_MARKER = 'DSH_WDE_PSPROBE';
 export const POWERSHELL_PROBE_SCRIPT = "$ErrorActionPreference='Stop'; $v=$PSVersionTable; Write-Output ('DSH_WDE_PSPROBE|' + $v.PSEdition + '|' + $v.PSVersion.ToString() + '|' + $v.PSVersion.Major)";
 export const POWERSHELL_PROBE_ARGS = ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', POWERSHELL_PROBE_SCRIPT];
 
+export function isSupportedPowerShellExecutor(shell) {
+  return Boolean(shell
+    && shell.constructor?.name === 'SandboxPwshExecutor'
+    && typeof shell.config?.pwshPath?.get === 'function'
+    && typeof shell.pwshPath === 'string');
+}
+
 function result(status, extra = {}) {
   return { valid: status === 'valid-core7', status, ...extra };
 }
@@ -113,6 +120,7 @@ export async function observePowerShellExecutor({ shell = null, env = process.en
     executor: {
       name: typeof shell.name === 'string' ? shell.name : 'powershell',
       kind: shell.constructor?.name ?? null,
+      supported: isSupportedPowerShellExecutor(shell),
     },
     actual: {
       path: actualPath,
@@ -128,6 +136,47 @@ export async function observePowerShellExecutor({ shell = null, env = process.en
       runsWithCurrentUser: true,
     },
   };
+}
+
+function samePath(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  return resolvePath(a).toLowerCase() === resolvePath(b).toLowerCase();
+}
+
+/** Pure combination of persisted intent, official facts and write capability. */
+export function evaluatePowerShellControl({ observation, intent, canWrite = false } = {}) {
+  const stored = intent ?? { mode: 'follow', ownedPath: null, originalPath: null, originalWasSet: false };
+  const mode = stored.mode === 'specified' ? 'specified' : 'follow';
+  const base = {
+    mode,
+    ownedPath: stored.ownedPath ?? null,
+    originalPath: stored.originalPath ?? null,
+    originalWasSet: stored.originalWasSet === true,
+  };
+  if (!observation?.available) {
+    return { ...base, supported: false, state: 'unavailable', reason: observation?.reason ?? 'executor-unavailable', canApply: false, canFollow: false };
+  }
+  if (!observation.executor?.supported) {
+    return { ...base, supported: false, state: 'unavailable', reason: 'unsupported-executor', canApply: false, canFollow: false };
+  }
+  if (!canWrite) {
+    return { ...base, supported: false, state: 'unavailable', reason: 'config-editor-unavailable', canApply: false, canFollow: false };
+  }
+  const common = { ...base, supported: true, canApply: true, canFollow: mode === 'specified' };
+  if (mode === 'follow') return { ...common, state: 'following' };
+
+  const declared = observation.actual?.declaredPath ?? null;
+  if (!samePath(declared, stored.ownedPath)) {
+    return { ...common, state: 'external-modified', reason: 'official-config-changed' };
+  }
+  const validation = observation.actual?.validation;
+  if (!validation?.valid) {
+    return { ...common, state: 'invalid', reason: validation?.status ?? 'path-invalid' };
+  }
+  if (!samePath(observation.actual?.path, stored.ownedPath)) {
+    return { ...common, state: 'pending', reason: 'actual-path-not-yet-changed' };
+  }
+  return { ...common, state: 'effective' };
 }
 
 /** Short-lived cache; manual refresh and pre-apply checks force a fresh observation. */

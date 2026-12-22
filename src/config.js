@@ -20,7 +20,12 @@ export function isRecord(value) {
 }
 
 export function defaultConfig() {
-  return { schemaVersion: CONFIG_SCHEMA_VERSION, features: { ...FEATURE_DEFAULTS }, node: { backupPath: null } };
+  return {
+    schemaVersion: CONFIG_SCHEMA_VERSION,
+    features: { ...FEATURE_DEFAULTS },
+    node: { backupPath: null },
+    powershell: { mode: 'follow', ownedPath: null, originalPath: null, originalWasSet: false },
+  };
 }
 
 /**
@@ -60,6 +65,32 @@ export function normalizeConfig(raw) {
       else errors.push({ code: 'INVALID_NODE_BACKUP_PATH', path: 'node.backupPath', message: 'backupPath must be a non-empty string or null' });
     }
   }
+  if (raw.powershell !== undefined) {
+    if (!isRecord(raw.powershell)) {
+      errors.push({ code: 'INVALID_POWERSHELL_CONFIG', path: 'powershell', message: 'powershell must be an object' });
+    } else {
+      const stored = raw.powershell;
+      if (stored.mode !== undefined) {
+        if (stored.mode === 'follow' || stored.mode === 'specified') config.powershell.mode = stored.mode;
+        else errors.push({ code: 'INVALID_POWERSHELL_MODE', path: 'powershell.mode', message: 'mode must be follow or specified' });
+      }
+      for (const key of ['ownedPath', 'originalPath']) {
+        if (stored[key] === undefined) continue;
+        if (stored[key] === null || (typeof stored[key] === 'string' && stored[key].trim() !== '')) config.powershell[key] = stored[key];
+        else errors.push({ code: 'INVALID_POWERSHELL_PATH', path: `powershell.${key}`, message: `${key} must be a non-empty string or null` });
+      }
+      if (stored.originalWasSet !== undefined) {
+        if (typeof stored.originalWasSet === 'boolean') config.powershell.originalWasSet = stored.originalWasSet;
+        else errors.push({ code: 'INVALID_POWERSHELL_ORIGINAL', path: 'powershell.originalWasSet', message: 'originalWasSet must be a boolean' });
+      }
+      if (config.powershell.mode === 'specified' && config.powershell.ownedPath === null) {
+        errors.push({ code: 'MISSING_POWERSHELL_OWNED_PATH', path: 'powershell.ownedPath', message: 'specified mode requires a recorded ownedPath' });
+      }
+      if (config.powershell.originalWasSet && config.powershell.originalPath === null) {
+        errors.push({ code: 'MISSING_POWERSHELL_ORIGINAL_PATH', path: 'powershell.originalPath', message: 'originalWasSet requires originalPath' });
+      }
+    }
+  }
   return { config, errors };
 }
 
@@ -89,6 +120,7 @@ export function updateSettings(rawCurrent, patch) {
     schemaVersion: CONFIG_SCHEMA_VERSION,
     features: nextFeatures,
     node: current.config.node,
+    powershell: current.config.powershell,
   };
 }
 
@@ -106,5 +138,34 @@ export function setNodeBackup(rawCurrent, backupPath) {
     schemaVersion: CONFIG_SCHEMA_VERSION,
     features: current.config.features,
     node: { ...(isRecord(rawCurrent?.node) ? rawCurrent.node : {}), backupPath },
+    powershell: current.config.powershell,
+  };
+}
+
+/** Persist the user's PowerShell control intent and ownership marker. */
+export function setPowerShellIntent(rawCurrent, intent) {
+  if (!isRecord(intent)) throw new ConfigValidationError('INVALID_POWERSHELL_INTENT', 'PowerShell intent must be an object');
+  if (intent.mode !== 'follow' && intent.mode !== 'specified') {
+    throw new ConfigValidationError('INVALID_POWERSHELL_MODE', 'mode must be follow or specified');
+  }
+  const ownedPath = intent.mode === 'specified' ? intent.ownedPath : null;
+  if (intent.mode === 'specified' && (typeof ownedPath !== 'string' || ownedPath.trim() === '')) {
+    throw new ConfigValidationError('MISSING_POWERSHELL_OWNED_PATH', 'specified mode requires ownedPath');
+  }
+  const originalWasSet = intent.originalWasSet === true;
+  const originalPath = originalWasSet ? intent.originalPath : null;
+  if (originalWasSet && (typeof originalPath !== 'string' || originalPath.trim() === '')) {
+    throw new ConfigValidationError('MISSING_POWERSHELL_ORIGINAL_PATH', 'originalWasSet requires originalPath');
+  }
+  const current = normalizeConfig(rawCurrent);
+  if (current.errors.length > 0) {
+    throw new ConfigValidationError('INVALID_CURRENT_CONFIG', `Current configuration is invalid: ${current.errors[0].message}`);
+  }
+  return {
+    ...(isRecord(rawCurrent) ? rawCurrent : {}),
+    schemaVersion: CONFIG_SCHEMA_VERSION,
+    features: current.config.features,
+    node: current.config.node,
+    powershell: { mode: intent.mode, ownedPath, originalPath, originalWasSet },
   };
 }
