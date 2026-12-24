@@ -98,7 +98,7 @@ test('real DSH loads the bundle and exposes the authenticated status contract', 
   }
 });
 
-test('settings are authenticated, same-origin, persisted through DSH, and change new-process environment', { timeout: 180_000 }, async () => {
+test('settings are authenticated, trusted-origin, persisted through DSH, and change new-process environment', { timeout: 180_000 }, async () => {
   const temp = await createTestHome();
   let server;
   try {
@@ -107,10 +107,22 @@ test('settings are authenticated, same-origin, persisted through DSH, and change
     server = await startWebProfile(temp.home, 'settings-test');
     const auth = await authenticate(server);
 
-    const noOrigin = await authenticatedFetch(server, '/dsh-windows-dev-env/settings', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pythonUtf8: false }),
+    const statusForValidation = await readStatus(server, auth);
+    const validateBody = JSON.stringify({ path: statusForValidation.powershell.actual.path });
+    // DSH Desktop serves the UI from dsh-app://app; its forwarder strips Origin,
+    // Host and Fetch-Metadata before calling the local Host with its auth cookie.
+    const desktopForwarded = await authenticatedFetch(server, '/dsh-windows-dev-env/powershell/validate', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: validateBody,
     }, auth);
-    assert.equal(noOrigin.status, 403);
+    assert.equal(desktopForwarded.status, 200, await desktopForwarded.clone().text());
+    const trusted = await desktopForwarded.json();
+    assert.equal(trusted.ok, true);
+    assert.equal(trusted.validation.status, 'valid-core7');
+
+    const crossSite = await authenticatedFetch(server, '/dsh-windows-dev-env/powershell/validate', {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: server.url, 'sec-fetch-site': 'cross-site' }, body: validateBody,
+    }, auth);
+    assert.equal(crossSite.status, 403);
 
     const wrongOrigin = await saveSettings(server, auth, { pythonUtf8: false }, { origin: 'http://127.0.0.1:1' });
     assert.equal(wrongOrigin.status, 403);

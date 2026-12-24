@@ -66,9 +66,10 @@ test('real DSH reports Node/nvm facts and validates, saves, distinguishes and cl
     const expectedCanonical = realpathSync.native(backupTarget);
 
     const noOrigin = await authenticatedFetch(server, '/dsh-windows-dev-env/node/backup', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: backupTarget }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: join(temp.home, 'missing-node.exe') }),
     }, auth);
-    assert.equal(noOrigin.status, 403);
+    assert.equal(noOrigin.status, 422, 'the DSH desktop outer transport forwards without Origin and still reaches path validation');
+    assert.equal((await noOrigin.json()).error.code, 'NODE_BACKUP_INVALID');
 
     const invalid = await saveBackup(server, auth, join(temp.home, 'missing-node.exe'));
     assert.equal(invalid.status, 422);

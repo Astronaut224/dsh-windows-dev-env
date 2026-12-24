@@ -78,10 +78,11 @@ test('PowerShell page status and validation report the actual executor without c
     assert.equal(validBody.validation.valid, true, JSON.stringify(validBody));
     assert.equal(validBody.validation.status, 'valid-core7');
 
-    const noOrigin = await authenticatedFetch(server, '/dsh-windows-dev-env/powershell/validate', {
+    const desktopForwarded = await authenticatedFetch(server, '/dsh-windows-dev-env/powershell/validate', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: actualPath }),
     }, auth);
-    assert.equal(noOrigin.status, 403);
+    assert.equal(desktopForwarded.status, 200, 'DSH Desktop forwards without Origin but with a loopback Host and its session cookie');
+    assert.equal((await desktopForwarded.json()).validation.valid, true);
     const missingPath = await authenticatedFetch(server, '/dsh-windows-dev-env/powershell/validate', {
       method: 'POST', headers: { origin: server.url, 'content-type': 'application/json' }, body: JSON.stringify({}),
     }, auth);

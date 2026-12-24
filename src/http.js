@@ -31,20 +31,52 @@ function errorPayload(error) {
   };
 }
 
-/**
- * Mutations use the browser's Origin against Host in addition to DSH's own
- * authentication cookie. A missing Origin is not a same-origin request.
- */
-export function isSameOrigin(request) {
-  const origin = request.headers.origin;
-  const host = request.headers.host;
-  if (typeof origin !== 'string' || typeof host !== 'string') return false;
+function parseAuthority(authority, scheme = 'http:') {
   try {
-    const url = new URL(origin);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && url.host.toLowerCase() === host.toLowerCase();
+    const url = new URL(`${scheme}//${authority}`);
+    if (url.username !== '' || url.password !== '' || url.pathname !== '/' || url.search !== '' || url.hash !== '') return undefined;
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
+function isLoopbackHostname(hostname) {
+  const host = hostname.toLowerCase();
+  return host === 'localhost'
+    || host.endsWith('.localhost')
+    || host === '[::1]'
+    || /^127(?:\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * DSH's desktop UI is served from dsh-app://app and its Electron request
+ * forwarder deliberately strips Origin and Fetch-Metadata before calling the
+ * local HTTP backend with a loopback Host and the DSH authentication cookie.
+ * Match DSH's API trust fence: our Host must be loopback, an explicit
+ * cross-site marker is refused, an absent Origin is allowed, and an attached
+ * Origin must be http(s) with exactly the Host authority.
+ */
+export function isTrustedMutationRequest(request) {
+  const host = request.headers.host;
+  if (typeof host !== 'string' || host === '') return false;
+  const hostUrl = parseAuthority(host);
+  if (hostUrl === undefined || !isLoopbackHostname(hostUrl.hostname)) return false;
+  if (String(request.headers['sec-fetch-site'] ?? '').toLowerCase() === 'cross-site') return false;
+
+  const origin = request.headers.origin;
+  if (origin === undefined) return true;
+  if (typeof origin !== 'string') return false;
+  let originUrl;
+  try {
+    originUrl = new URL(origin);
   } catch {
     return false;
   }
+  const scheme = originUrl.protocol === 'https:' ? 'https:' : originUrl.protocol === 'http:' ? 'http:' : undefined;
+  if (scheme === undefined) return false;
+  const hostForOrigin = parseAuthority(host, scheme);
+  return hostForOrigin !== undefined && originUrl.host === hostForOrigin.host;
 }
 
 async function readJsonBody(request) {
@@ -99,7 +131,7 @@ export function registerPostRoute(webServer, path, handler) {
         return;
       }
       try {
-        if (!isSameOrigin(request)) throw new HttpError(403, 'UNTRUSTED_ORIGIN', 'Mutating requests must come from the same DSH origin');
+        if (!isTrustedMutationRequest(request)) throw new HttpError(403, 'UNTRUSTED_ORIGIN', 'Mutating requests must come from a trusted local DSH origin');
         const contentType = String(request.headers['content-type'] ?? '').toLowerCase();
         if (!/^application\/json(?:\s*;|$)/.test(contentType)) {
           throw new HttpError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json');
