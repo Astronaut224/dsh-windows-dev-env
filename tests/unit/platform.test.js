@@ -15,9 +15,9 @@ test('rejects a non-Windows platform before activation effects', () => {
 });
 
 test('accepts only the verified DSH version', () => {
-  assert.doesNotThrow(() => assertSupportedDsh('0.3.0-rc.4'));
+  assert.doesNotThrow(() => assertSupportedDsh('0.3.0-rc.5'));
   assert.throws(
-    () => assertSupportedDsh('0.3.0-rc.5'),
-    (error) => error.code === 'DSH_WDE_UNSUPPORTED_DSH' && /0\.3\.0-rc\.5/.test(error.message),
+    () => assertSupportedDsh('0.3.0-rc.4'),
+    (error) => error.code === 'DSH_WDE_UNSUPPORTED_DSH' && /0\.3\.0-rc\.4/.test(error.message),
   );
 });

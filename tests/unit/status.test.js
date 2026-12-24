@@ -13,7 +13,7 @@ test('host status reports the plugin, supported DSH and honest capabilities', ()
   assert.equal(status.plugin.name, 'dsh-windows-dev-env');
   assert.equal(status.plugin.version, packageJson.version);
   assert.equal(status.platform, 'win32');
-  assert.equal(status.dsh.supported, '0.3.0-rc.4');
+  assert.equal(status.dsh.supported, '0.3.0-rc.5');
   assert.equal(status.dsh.actual, null);
   assert.equal(status.capabilities.settingsSection, true);
   assert.equal(status.capabilities.runtimePolicies, false);
@@ -29,7 +29,7 @@ test('running DSH version is read from the launcher install directory', () => {
 
 test('package is an installable, version-gated DSH bundle', () => {
   assert.equal(packageJson.name, 'dsh-windows-dev-env');
-  assert.equal(packageJson.engines.dsh, '0.3.0-rc.4');
+  assert.equal(packageJson.engines.dsh, '0.3.0-rc.5');
   assert.equal(packageJson.dsh.bundle.patch, './cordis.patch.yml');
   assert.equal(packageJson.dsh.client.platform, 'web');
   for (const key of ['.', './client', './locale/*.json', './icon', './package.json']) {

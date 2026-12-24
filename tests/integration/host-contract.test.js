@@ -65,11 +65,11 @@ test('real DSH loads the bundle and exposes the authenticated status contract', 
     const body = await readStatus(server, auth);
     assert.equal(body.ok, true);
     assert.equal(body.plugin.name, 'dsh-windows-dev-env');
-    assert.equal(body.plugin.version, '1.0.1');
+    assert.equal(body.plugin.version, '1.0.2');
     assert.equal(body.platform, 'win32');
     assert.equal(body.platformSupported, true);
-    assert.equal(body.dsh.supported, '0.3.0-rc.4');
-    assert.equal(body.dsh.actual, '0.3.0-rc.4');
+    assert.equal(body.dsh.supported, '0.3.0-rc.5');
+    assert.equal(body.dsh.actual, '0.3.0-rc.5');
     assert.equal(body.capabilities.settingsSection, true);
     assert.equal(body.capabilities.configEditor, true);
     assert.equal(body.capabilities.policies.pythonUtf8, true);
@@ -203,5 +203,5 @@ test('explicit external Python settings win and conflicts are reported without m
 test('packaged DSH reads its verified version through the Node runtime', { timeout: 30_000 }, () => {
   const result = runDsh(['--version']);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), '0.3.0-rc.4');
+  assert.equal(result.stdout.trim(), '0.3.0-rc.5');
 });

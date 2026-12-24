@@ -1,6 +1,6 @@
 {
   "name": "dsh-windows-dev-env",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Windows development environment policies, discovery, encoding protection and validated PowerShell/Node configuration for DeepSeek Harness",
   "type": "module",
@@ -41,7 +41,7 @@
     "CHANGELOG.md"
   ],
   "engines": {
-    "dsh": "0.3.0-rc.4"
+    "dsh": "0.3.0-rc.5"
   },
   "dsh": {
     "bundle": {

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2] - 2026-12-24
+
+### Fixed
+
+- The package engine gate now declares DeepSeek Harness `0.3.0-rc.5`, verified on Windows 11 x64 by the complete real-host test suite. `1.0.1` declared only `0.3.0-rc.4`, so DSH `0.3.0-rc.5` refused to load it with `incompatible-version`.
+- No plugin feature or configuration schema changed. Existing settings, Python UTF-8 policy, encoding protection, guidance, Node/nvm discovery and PowerShell takeover behavior are unchanged.
+- DSH `0.3.0-rc.5` ships no plugin-surface upgrade guides for `0.3.0-rc.4`; its own changes are limited to the `pwsh` tool accepting an omitted `description` during execution and its status display after a foreground command moves to the background.
+
 ## [1.0.1] - 2026-12-24
 
 ### Fixed

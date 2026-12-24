@@ -1,6 +1,6 @@
 # Upgrading and verifying a new DSH version
 
-The supported DSH range is intentionally narrow: `package.json` → `engines.dsh` is `0.3.0-rc.4` and `src/constants.js` records the same verified version. Do not widen the range because a plugin loads; widen it only after the contract and lifecycle checks below pass on a real host.
+The supported DSH range is intentionally narrow: `package.json` → `engines.dsh` is `0.3.0-rc.5` and `src/constants.js` records the same verified version. Do not widen the range because a plugin loads; widen it only after the contract and lifecycle checks below pass on a real host.
 
 ## User upgrades
 

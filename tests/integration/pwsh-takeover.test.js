@@ -90,7 +90,7 @@ test('DSH config editor can change the official PowerShell executor path and the
     assert.match(core.stdout, /Core\s+7\./, 'the active official executor actually started the changed PowerShell 7 path');
 
     console.log(JSON.stringify({
-      dshVersion: '0.3.0-rc.4',
+      dshVersion: '0.3.0-rc.5',
       targetRow: state.entries[0].id,
       configEdit: 'accepted by configEditor.edit()',
       baseline: baseline.stdout,

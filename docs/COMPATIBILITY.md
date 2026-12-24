@@ -4,8 +4,8 @@
 
 | Item | Supported / verified |
 | --- | --- |
-| Plugin version | `dsh-windows-dev-env@1.0.1` |
-| DSH | `0.3.0-rc.4` only (`package.json` → `engines.dsh`) |
+| Plugin version | `dsh-windows-dev-env@1.0.2` |
+| DSH | `0.3.0-rc.5` only (`package.json` → `engines.dsh`) |
 | OS | Windows x64 |
 | Node runtime inside DSH host | `v24.22.3` (packaged DSH runtime) |
 | Test-runner Node | `v22.22.2` |
@@ -17,14 +17,14 @@ This table is a record of the environment in which the release contract tests we
 
 ## Verified environment
 
-- Date: 2026-12-22
+- Date: 2026-12-24
 - OS: Windows 11 Home Chinese, version `10.0.26300`, build `26300`, 64-bit
-- DSH: `0.3.0-rc.4` (packaged Electron runtime and CLI)
+- DSH: `0.3.0-rc.5` (packaged Electron runtime and CLI)
 - DSH host Node: `v24.22.3`
 - Normal test-runner Node: `v22.22.2`
 - PowerShell Core: `7.7.1`
 - Windows PowerShell (used as an explicit incompatible/non-Core fixture): `5.1.26100.10248`
-- Plugin package: `dsh-windows-dev-env@1.0.1`
+- Plugin package: `dsh-windows-dev-env@1.0.2`
 
 ## Repeatable verification entry points
 
@@ -70,10 +70,10 @@ Tests create a temporary `DSH_HOME`, install through DSH's own plugin command, a
 
 ## Known limits
 
-- Windows on ARM, other Windows builds, non-x64 hosts and DSH versions other than `0.3.0-rc.4` are not declared verified.
+- Windows on ARM, other Windows builds, non-x64 hosts and DSH versions other than `0.3.0-rc.5` are not declared verified.
 - Python guarantees apply to new child processes and do not override explicit command-line/environment/code choices.
 - Encoding protection is a byte-level preflight for confirmed invalid UTF-8 plus advisory signals; already-decoded valid mojibake is not guaranteed to be recognized.
 - A path can change between validation and use; validation is not an atomic filesystem boundary.
-- PowerShell takeover relies on the verified public `configEditor` and official executor shape in DSH `0.3.0-rc.4`. A new DSH version must rerun the takeover tests before the supported range changes.
+- PowerShell takeover relies on the verified public `configEditor` and official executor shape in DSH `0.3.0-rc.5`. A new DSH version must rerun the takeover tests before the supported range changes.
 
 Upgrade steps are in [UPGRADING.md](UPGRADING.md). Release notes are in [CHANGELOG.md](../CHANGELOG.md).
