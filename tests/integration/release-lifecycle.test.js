@@ -46,11 +46,11 @@ function packRelease(home) {
     assert.ok(files.includes(required), `packed release contains ${required}`);
   }
   assert.ok(!files.some((file) => file.startsWith('tests/')), 'test-only probes are not shipped');
-  assert.equal(packed.version, '1.0.0');
+  assert.equal(packed.version, '1.0.1');
   return join(destination, packed.filename);
 }
 
-test('packed 1.0.0 release installs, all features work together, uninstall cleans runtime effects and re-install rebuilds them while keeping the saved PowerShell path', { timeout: 300_000 }, async () => {
+test('packed 1.0.1 release installs, all features work together, uninstall cleans runtime effects and re-install rebuilds them while keeping the saved PowerShell path', { timeout: 300_000 }, async () => {
   const temp = await createTestHome();
   let server;
   try {
@@ -113,7 +113,7 @@ test('packed 1.0.0 release installs, all features work together, uninstall clean
     }
 
     let status = await getStatus(true);
-    assert.equal(status.plugin.version, '1.0.0');
+    assert.equal(status.plugin.version, '1.0.1');
     assert.equal(status.config.features.pythonUtf8, true);
     assert.equal(status.config.features.encodingGuard, true);
     assert.equal(status.config.features.guidance, true);
@@ -179,7 +179,7 @@ test('packed 1.0.0 release installs, all features work together, uninstall clean
     server = undefined;
     auth = await start();
     status = await getStatus(true);
-    assert.equal(status.plugin.version, '1.0.0');
+    assert.equal(status.plugin.version, '1.0.1');
     assert.equal(status.powershell.actual.path, corePath);
     assert.ok(['effective', 'following'].includes(status.powershell.control.state), JSON.stringify(status.powershell.control));
     if (status.powershell.control.mode === 'specified') assert.equal(status.powershell.control.state, 'effective');

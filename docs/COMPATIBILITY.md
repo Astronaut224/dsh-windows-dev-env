@@ -4,7 +4,7 @@
 
 | Item | Supported / verified |
 | --- | --- |
-| Plugin version | `dsh-windows-dev-env@1.0.0` |
+| Plugin version | `dsh-windows-dev-env@1.0.1` |
 | DSH | `0.3.0-rc.4` only (`package.json` → `engines.dsh`) |
 | OS | Windows x64 |
 | Node runtime inside DSH host | `v24.22.3` (packaged DSH runtime) |
@@ -24,7 +24,7 @@ This table is a record of the environment in which the release contract tests we
 - Normal test-runner Node: `v22.22.2`
 - PowerShell Core: `7.7.1`
 - Windows PowerShell (used as an explicit incompatible/non-Core fixture): `5.1.26100.10248`
-- Plugin package: `dsh-windows-dev-env@1.0.0`
+- Plugin package: `dsh-windows-dev-env@1.0.1`
 
 ## Repeatable verification entry points
 

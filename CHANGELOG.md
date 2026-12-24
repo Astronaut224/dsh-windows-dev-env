@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1] - 2026-12-24
+
+### Fixed
+
+- Mutation routes now accept requests forwarded by DSH Desktop. DSH Desktop serves its UI from `dsh-app://app` and forwards requests with the loopback Host and authenticated session cookie after removing `Origin`, `Host` and Fetch-Metadata headers; the plugin now follows DSH's local request trust fence and accepts a missing `Origin` for loopback requests.
+- Cross-site markers, mismatched or opaque Origins, non-http(s) Origins and non-loopback Hosts remain refused.
+- Added unit coverage and real-host regressions for the DSH Desktop forwarded-request case.
+
 ## [1.0.0] - 2026-12-22
 
 First verified Windows release for DeepSeek Harness `0.3.0-rc.4`.

@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）的 Windows 开发环境插件。
 
-**当前版本：`1.0.0`。** 已验证环境为 Windows 11 x64 + DSH `0.3.0-rc.4`；完整兼容范围、实测条件和限制见 [兼容性基线](docs/COMPATIBILITY.md)，版本变更见 [CHANGELOG](CHANGELOG.md)。
+**当前版本：`1.0.1`。** 已验证环境为 Windows 11 x64 + DSH `0.3.0-rc.4`；完整兼容范围、实测条件和限制见 [兼容性基线](docs/COMPATIBILITY.md)，版本变更见 [CHANGELOG](CHANGELOG.md)。
 
 ## 功能
 
@@ -17,13 +17,19 @@ DeepSeek Harness（DSH）的 Windows 开发环境插件。
 
 ## 安装与生命周期
 
-要求 Windows x64 和 DSH `0.3.0-rc.4`。通过受支持 DSH 的插件管理入口安装本包，或使用该 DSH 自带的插件命令：
+要求 Windows x64 和 DSH `0.3.0-rc.4`。正式版本发布为 GitHub Release asset，可在 DSH 的插件管理入口中通过 tarball 地址安装，或下载后用本地插件管理入口安装。`v1.0.1` 的地址为：
 
-```powershell
-dsh plugin --profile <profile> add <仓库路径或发布 tarball>
+```text
+https://github.com/Astronaut224/dsh-windows-dev-env/releases/download/v1.0.1/dsh-windows-dev-env-1.0.1.tgz
 ```
 
-本仓库的集成测试使用 DSH 自己的插件命令把工作树或打包 tarball 装入一次性 profile，再启动真实 Web 宿主验证。停用/卸载后自动运行时效果会撤销；要撤销已保存的 PowerShell 接管，先在设置页显式选择「切回跟随 DSH」。完整升级与发布检查见 [升级验证流程](docs/UPGRADING.md)。
+也可以使用 DSH 自带的插件命令（桌面 profile 由运行中的桌面应用管理时应使用应用内插件管理入口）：
+
+```powershell
+dsh plugin --profile <profile> add https://github.com/Astronaut224/dsh-windows-dev-env/releases/download/v1.0.1/dsh-windows-dev-env-1.0.1.tgz
+```
+
+开发时也可以安装本仓库的本地路径。本仓库的集成测试使用 DSH 自己的插件命令把工作树或打包 tarball 装入一次性 profile，再启动真实 Web 宿主验证。停用/卸载后自动运行时效果会撤销；要撤销已保存的 PowerShell 接管，先在设置页显式选择「切回跟随 DSH」。完整升级与发布检查见 [升级验证流程](docs/UPGRADING.md)。
 
 ## 开发与验证
 
