@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
-import { realpathSync, statSync } from 'node:fs';
+import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
+
+export const DEFAULT_VALIDATION_CACHE_TTL_MS = 5 * 60 * 1000;
 
 function failure(code, message, extra = {}) {
   return { ok: false, code, message, ...extra };
@@ -96,4 +98,103 @@ export async function validateNodeExecutable(inputPath) {
     return failure('wrong-program', `Executable did not report a Node version: ${firstLine || '(no output)'}`, { path: result.path });
   }
   return { ok: true, path: result.path, version: firstLine, stdout: result.stdout.trim() };
+}
+
+/**
+ * Stable identity for a local executable. Ordinary files use their canonical
+ * path and metadata; Windows App Execution Aliases may refuse stat() with
+ * EACCES, so their link metadata and readlink target are used instead.
+ */
+export function executableIdentity(inputPath, {
+  stat = statSync,
+  lstat = lstatSync,
+  readlink = readlinkSync,
+  realpath = realpathSync.native,
+} = {}) {
+  if (typeof inputPath !== 'string' || inputPath.trim() === '') return null;
+  const resolved = resolvePath(inputPath.trim());
+  try {
+    const info = stat(resolved);
+    if (!info.isFile()) return null;
+    let canonical = resolved;
+    try { canonical = realpath(resolved); } catch { /* the resolved path still identifies the file */ }
+    return `file:${canonical.toLowerCase()}:${info.size}:${info.mtimeMs}`;
+  } catch {
+    try {
+      const info = lstat(resolved);
+      const isLink = info.isSymbolicLink();
+      let target = '';
+      if (isLink) {
+        try { target = String(readlink(resolved, 'utf8') ?? ''); } catch { /* link metadata still differs */ }
+      }
+      return `link:${resolved.toLowerCase()}:${isLink ? '1' : '0'}:${target.toLowerCase()}:${info.size}:${info.mtimeMs}`;
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Cache one executable-validation result per stable executable identity.
+ * Explicit refresh bypasses the cache; non-cacheable transient results are
+ * retried and do not replace a cached value.
+ */
+export function createExecutableValidationCache({
+  validate,
+  ttlMs = DEFAULT_VALIDATION_CACHE_TTL_MS,
+  now = () => Date.now(),
+  identify = executableIdentity,
+  shouldCache = () => true,
+  maxEntries = 32,
+} = {}) {
+  if (typeof validate !== 'function') throw new TypeError('validate must be a function');
+  const entries = new Map();
+  const pending = new Map();
+  const entryLimit = Math.max(0, Number.isFinite(maxEntries) ? Math.floor(maxEntries) : 32);
+
+  async function get(inputPath, { refresh = false } = {}) {
+    const key = identify(inputPath);
+    if (!key) return validate(inputPath);
+    if (!refresh) {
+      const hit = entries.get(key);
+      if (hit && now() - hit.at < ttlMs) {
+        // Keep recently used entries when the bounded map is full.
+        entries.delete(key);
+        entries.set(key, hit);
+        return hit.value;
+      }
+      if (hit) entries.delete(key);
+      const inFlight = pending.get(key);
+      if (inFlight) return inFlight;
+    } else {
+      entries.delete(key);
+    }
+    let validated;
+    try {
+      validated = Promise.resolve(validate(inputPath));
+    } catch (error) {
+      validated = Promise.reject(error);
+    }
+    const promise = validated
+      .then((value) => {
+        if (shouldCache(value)) {
+          entries.set(key, { at: now(), value });
+          while (entries.size > entryLimit) entries.delete(entries.keys().next().value);
+        }
+        return value;
+      })
+      .finally(() => {
+        if (pending.get(key) === promise) pending.delete(key);
+      });
+    pending.set(key, promise);
+    return promise;
+  }
+
+  return {
+    get,
+    clear() {
+      entries.clear();
+      pending.clear();
+    },
+  };
 }

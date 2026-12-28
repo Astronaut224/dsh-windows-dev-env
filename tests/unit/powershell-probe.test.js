@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 
 import {
   classifyPowerShellOutput,
+  createPowerShellProbe,
   discoverPowerShellCandidates,
   evaluatePowerShellControl,
   observePowerShellExecutor,
@@ -125,4 +126,53 @@ test('control evaluation separates following, effective, pending, invalid, exter
     intent: specified, canWrite: true,
   }).state, 'pending');
   assert.equal(evaluatePowerShellControl({ observation: { available: false, reason: 'executor-unavailable' }, intent: specified, canWrite: true }).state, 'unavailable');
+});
+
+test('PowerShell observations reuse cached validation until refresh or executable identity changes', async () => {
+  let time = 0;
+  let validationCalls = 0;
+  const probe = createPowerShellProbe({
+    env: {},
+    ttlMs: 0,
+    now: () => time,
+    validate: async (path) => {
+      validationCalls += 1;
+      return { valid: true, status: 'valid-core7', path, version: '7.7.1', edition: 'Core', major: 7 };
+    },
+    observe: async ({ shell, validate }) => ({
+      available: true,
+      observedAt: new Date(time).toISOString(),
+      actual: { path: shell.pwshPath, validation: await validate(shell.pwshPath) },
+    }),
+  });
+  const shell = { pwshPath: process.execPath };
+  const first = await probe.get({ shell });
+  assert.equal(first.actual.validation.status, 'valid-core7');
+  await probe.get({ shell });
+  assert.equal(validationCalls, 1, 'the second observation reuses the executable validation result');
+  time = 1000;
+  await probe.get({ shell, refresh: true });
+  assert.equal(validationCalls, 2, 'explicit refresh bypasses the validation cache');
+});
+
+test('PowerShell probe does not cache transient validation failures', async () => {
+  let validationCalls = 0;
+  const probe = createPowerShellProbe({
+    env: {},
+    ttlMs: 0,
+    now: () => 0,
+    validate: async (path) => {
+      validationCalls += 1;
+      return { valid: false, status: 'timeout', path };
+    },
+    observe: async ({ shell, validate }) => ({
+      available: true,
+      observedAt: new Date(0).toISOString(),
+      actual: { path: shell.pwshPath, validation: await validate(shell.pwshPath) },
+    }),
+  });
+  const shell = { pwshPath: process.execPath };
+  await probe.get({ shell });
+  await probe.get({ shell });
+  assert.equal(validationCalls, 2);
 });

@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
-import { validateNodeExecutable } from './executable.js';
+import { createExecutableValidationCache, DEFAULT_VALIDATION_CACHE_TTL_MS, validateNodeExecutable } from './executable.js';
 
 const COMMANDS = ['node', 'npm', 'npx'];
 
@@ -110,7 +110,7 @@ function installedNodeDirectories(root, rootExists) {
  * Read only. The result is an observed snapshot, never persisted configuration.
  * Never guesses an nvm installation from environment variables that are absent.
  */
-export async function probeNodeEnvironment({ env = process.env, backupPath = null, now = () => new Date() } = {}) {
+export async function probeNodeEnvironment({ env = process.env, backupPath = null, now = () => new Date(), validateNode = validateNodeExecutable } = {}) {
   const commands = {};
   for (const command of COMMANDS) {
     const candidates = findCommandCandidates(command, env);
@@ -128,7 +128,7 @@ export async function probeNodeEnvironment({ env = process.env, backupPath = nul
   const currentNodePath = commands.node.current;
   let current = null;
   if (currentNodePath) {
-    const validated = await validateNodeExecutable(currentNodePath);
+    const validated = await validateNode(currentNodePath);
     current = {
       path: currentNodePath,
       realPath: validated.ok ? validated.path : null,
@@ -142,7 +142,7 @@ export async function probeNodeEnvironment({ env = process.env, backupPath = nul
   if (backupPath === null || backupPath === undefined) {
     backup = { configuredPath: null, status: 'not-configured' };
   } else {
-    const validated = await validateNodeExecutable(backupPath);
+    const validated = await validateNode(backupPath);
     backup = validated.ok
       ? { configuredPath: backupPath, status: 'valid', normalizedPath: validated.path, version: validated.version }
       : { configuredPath: backupPath, status: 'invalid', error: { code: validated.code, message: validated.message } };
@@ -165,10 +165,23 @@ export async function probeNodeEnvironment({ env = process.env, backupPath = nul
 }
 
 /** Short-lived cache; explicit refresh always starts a new observation. */
-export function createNodeProbe({ env = process.env, ttlMs = 30_000, now = () => Date.now(), probe = probeNodeEnvironment } = {}) {
+export function createNodeProbe({
+  env = process.env,
+  ttlMs = 30_000,
+  now = () => Date.now(),
+  probe = probeNodeEnvironment,
+  validateNode = validateNodeExecutable,
+  validationTtlMs = DEFAULT_VALIDATION_CACHE_TTL_MS,
+} = {}) {
   let cache = null;
   let pending = null;
   let pendingKey = null;
+  const validations = createExecutableValidationCache({
+    validate: validateNode,
+    ttlMs: validationTtlMs,
+    now,
+    shouldCache: (result) => result?.ok === true || result?.code === 'wrong-program',
+  });
   return {
     /** Synchronous last observation for prompt assembly; never triggers I/O. */
     peek() {
@@ -179,7 +192,11 @@ export function createNodeProbe({ env = process.env, ttlMs = 30_000, now = () =>
       if (!refresh && cache && cache.key === key && now() - cache.at < ttlMs) return cache.value;
       if (pending && pendingKey === key) return pending;
       pendingKey = key;
-      pending = probe({ env, backupPath }).then((value) => {
+      pending = probe({
+        env,
+        backupPath,
+        validateNode: (path) => validations.get(path, { refresh }),
+      }).then((value) => {
         cache = { key, at: now(), value };
         return value;
       }).finally(() => {

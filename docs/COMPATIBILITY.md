@@ -4,7 +4,7 @@
 
 | Item | Supported / verified |
 | --- | --- |
-| Plugin version | `dsh-windows-dev-env@1.0.3` |
+| Plugin version | `dsh-windows-dev-env@1.0.4` |
 | DSH | `0.4.0-rc.1` only (`package.json` → `engines.dsh`) |
 | OS | Windows x64 |
 | Node runtime inside DSH host | `v24.22.3` (packaged DSH runtime) |
@@ -24,9 +24,11 @@ This table is a record of the environment in which the release contract tests we
 - Normal test-runner Node: `v22.22.2`
 - PowerShell Core: `7.7.1`
 - Windows PowerShell (used as an explicit incompatible/non-Core fixture): `5.1.26100.10248`
-- Plugin package: `dsh-windows-dev-env@1.0.3`
+- Plugin package: `dsh-windows-dev-env@1.0.4`
 
 The available upgrade guide directories after `0.3.0-rc.5` (`v0.4.0-alpha.1`, `v0.4.0-alpha.2`, `v0.4.0-alpha.3`) were reviewed; DSH `0.3.0-rc.5` shipped no plugin-surface guide directory. No surface used by this plugin was removed or renamed: tool hooks, `configEditor`, the official `pwsh-sandbox` executor and its `pwshPath`, `webServer` exact routes, system-prompt sections, and Client settings/locale slots remain in place. The `ctx.on()` boolean shorthand removed in `0.4.0-alpha.1` was not used.
+
+PowerShell executor validation and Node version validation are cached by executable identity for at most five minutes. Explicit refresh, manual validation and apply bypass the cache; changed executable identities revalidate, and transient validation failures are retried rather than cached.
 
 ## Repeatable verification entry points
 

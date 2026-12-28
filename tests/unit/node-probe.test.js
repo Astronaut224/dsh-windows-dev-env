@@ -162,3 +162,27 @@ test('environment-changing PowerShell commands are recognized conservatively', (
   }
   assert.equal(mightChangeNodeEnvironment(undefined), true, 'missing command text stays conservative');
 });
+
+test('node observations reuse cached version validation until explicit refresh', async () => {
+  let time = 0;
+  let validationCalls = 0;
+  const probe = createNodeProbe({
+    env: {},
+    ttlMs: 0,
+    now: () => time,
+    validateNode: async (path) => {
+      validationCalls += 1;
+      return { ok: true, path, version: `v${process.versions.node}` };
+    },
+    probe: async ({ validateNode }) => ({
+      observedAt: new Date(time).toISOString(),
+      validated: await validateNode(process.execPath),
+    }),
+  });
+  const first = await probe.get();
+  assert.equal(first.validated.ok, true);
+  await probe.get();
+  assert.equal(validationCalls, 1, 'the second observation reuses the cached Node version');
+  await probe.get({ refresh: true });
+  assert.equal(validationCalls, 2, 'explicit refresh bypasses the Node version cache');
+});

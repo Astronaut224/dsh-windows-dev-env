@@ -13,7 +13,7 @@ const readText = (relative) => readFileSync(join(root, relative), 'utf8');
 test('release package declares complete metadata and its exact DSH compatibility gate', () => {
   const pkg = readJson('package.json');
   assert.equal(pkg.name, PLUGIN_ID);
-  assert.equal(pkg.version, '1.0.3');
+  assert.equal(pkg.version, '1.0.4');
   assert.equal(pkg.type, 'module');
   assert.ok(pkg.description.length > 30);
   assert.equal(pkg.license, 'UNLICENSED');
@@ -63,6 +63,7 @@ test('localized display metadata explains capabilities, location and limitations
 
 test('release notes, compatibility baseline and upgrade checklist are documented and linked', () => {
   const changelog = readText('CHANGELOG.md');
+  assert.match(changelog, /## \[1\.0\.4\] - 2026-12-28/);
   assert.match(changelog, /## \[1\.0\.3\] - 2026-12-28/);
   assert.match(changelog, /## \[1\.0\.2\] - 2026-12-24/);
   assert.match(changelog, /## \[1\.0\.1\] - 2026-12-24/);
@@ -84,5 +85,5 @@ test('release notes, compatibility baseline and upgrade checklist are documented
   for (const link of ['docs/COMPATIBILITY.md', 'docs/UPGRADING.md', 'CHANGELOG.md', 'npm run test:compat', 'npm run pack:check']) {
     assert.ok(readme.includes(link), `README links or documents ${link}`);
   }
-  assert.ok(readme.includes('当前版本：`1.0.3`'));
+  assert.ok(readme.includes('当前版本：`1.0.4`'));
 });

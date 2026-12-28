@@ -16,8 +16,8 @@ import {
 const probeFixture = fileURLToPath(new URL('../fixtures/pwsh-takeover-probe', import.meta.url));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function readStatus(server, auth) {
-  const response = await authenticatedFetch(server, '/dsh-windows-dev-env/status?refresh=1', {}, auth);
+async function readStatus(server, auth, query = '?refresh=1') {
+  const response = await authenticatedFetch(server, `/dsh-windows-dev-env/status${query}`, {}, auth);
   assert.equal(response.status, 200, await response.clone().text());
   return response.json();
 }
@@ -127,6 +127,64 @@ test('PowerShell page status and validation report the actual executor without c
     assert.equal(status.capabilities.powershell.takeover, true);
     after = await officialState(server, auth);
     assert.equal(after.entries[0].config.pwshPath, winps, 'observation does not secretly substitute a Core 7 path');
+  } catch (error) {
+    if (server) error.message += `\nDSH stdout:\n${server.stdout}\nDSH stderr:\n${server.stderr}`;
+    throw error;
+  } finally {
+    await server?.close();
+    await temp.cleanup();
+  }
+});
+
+test('cached PowerShell validation is invalidated by a changed official executor without manual refresh', { timeout: 180_000 }, async () => {
+  const temp = await createTestHome();
+  let server;
+  try {
+    await createWebProfile(temp.home, 'powershell-cache');
+    await installLocalBundle(temp.home, 'powershell-cache');
+    await installBundleDir(temp.home, 'powershell-cache', probeFixture);
+    server = await startWebProfile(temp.home, 'powershell-cache');
+    const auth = await authenticate(server);
+
+    let status = await readStatus(server, auth);
+    const corePath = status.powershell.actual.path;
+    assert.equal(status.powershell.actual.validation.status, 'valid-core7');
+
+    const winps = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    async function applyPath(target) {
+      const response = await authenticatedFetch(server, '/__dsh-wde-spike/apply', {
+        method: 'POST',
+        headers: { origin: server.url, 'content-type': 'application/json' },
+        body: JSON.stringify({ pwshPath: target }),
+      }, auth);
+      assert.equal(response.status, 200, await response.clone().text());
+    }
+
+    await applyPath(winps);
+    // Deliberately omit ?refresh=1. After the 2s observation TTL expires, the
+    // next status read must validate the new executable instead of reusing the
+    // Core 7 validation result cached for the previous path.
+    const changedDeadline = Date.now() + 15_000;
+    let changed;
+    while (Date.now() < changedDeadline) {
+      changed = await readStatus(server, auth, '');
+      if (changed.powershell.actual.path === winps && changed.powershell.actual.validation.status === 'incompatible-version') break;
+      await wait(150);
+    }
+    assert.equal(changed.powershell.actual.path, winps);
+    assert.equal(changed.powershell.actual.validation.status, 'incompatible-version');
+    assert.equal(changed.powershell.actual.validation.edition, 'Desktop');
+
+    await applyPath(corePath);
+    const restoredDeadline = Date.now() + 15_000;
+    let restored;
+    while (Date.now() < restoredDeadline) {
+      restored = await readStatus(server, auth, '');
+      if (restored.powershell.actual.path === corePath && restored.powershell.actual.validation.status === 'valid-core7') break;
+      await wait(150);
+    }
+    assert.equal(restored.powershell.actual.path, corePath);
+    assert.equal(restored.powershell.actual.validation.status, 'valid-core7');
   } catch (error) {
     if (server) error.message += `\nDSH stdout:\n${server.stdout}\nDSH stderr:\n${server.stderr}`;
     throw error;

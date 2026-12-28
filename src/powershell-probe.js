@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve as resolvePath } from 'node:path';
-import { runProcessProbe } from './executable.js';
+import { createExecutableValidationCache, DEFAULT_VALIDATION_CACHE_TTL_MS, runProcessProbe } from './executable.js';
 import { findCommandCandidates } from './node-probe.js';
 
 export const POWERSHELL_PROBE_TIMEOUT_MS = 5000;
@@ -96,7 +96,7 @@ export async function discoverPowerShellCandidates({ env = process.env, actualPa
 }
 
 /** Read the current official executor as a fact. This function never writes config. */
-export async function observePowerShellExecutor({ shell = null, env = process.env, now = () => new Date() } = {}) {
+export async function observePowerShellExecutor({ shell = null, env = process.env, now = () => new Date(), validate = probePowerShellExecutable } = {}) {
   const observedAt = now().toISOString();
   if (!shell || typeof shell.pwshPath !== 'string' || shell.pwshPath.trim() === '') {
     return { available: false, reason: 'executor-unavailable', observedAt, candidates: [] };
@@ -111,7 +111,7 @@ export async function observePowerShellExecutor({ shell = null, env = process.en
   } catch (error) {
     return { available: false, reason: 'executor-inspection-failed', message: error instanceof Error ? error.message : String(error), observedAt, candidates: [] };
   }
-  const validation = await probePowerShellExecutable(actualPath);
+  const validation = await validate(actualPath);
   const candidates = await discoverPowerShellCandidates({ env, actualPath });
   const declared = typeof declaredPath === 'string' && declaredPath.trim() !== '' ? declaredPath : null;
   return {
@@ -180,14 +180,27 @@ export function evaluatePowerShellControl({ observation, intent, canWrite = fals
 }
 
 /** Short-lived cache; manual refresh and pre-apply checks force a fresh observation. */
-export function createPowerShellProbe({ env = process.env, ttlMs = 2000, now = () => Date.now() } = {}) {
+export function createPowerShellProbe({
+  env = process.env,
+  ttlMs = 2000,
+  now = () => Date.now(),
+  validationTtlMs = DEFAULT_VALIDATION_CACHE_TTL_MS,
+  validate = probePowerShellExecutable,
+  observe = observePowerShellExecutor,
+} = {}) {
   let cache = null;
   let pending = null;
+  const validations = createExecutableValidationCache({
+    validate,
+    ttlMs: validationTtlMs,
+    now,
+    shouldCache: (result) => ['valid-core7', 'incompatible-version', 'not-powershell'].includes(result?.status),
+  });
   return {
     async get({ shell = null, refresh = false } = {}) {
       if (!refresh && cache && now() - cache.at < ttlMs) return cache.value;
       if (pending) return pending;
-      pending = observePowerShellExecutor({ shell, env }).then((value) => {
+      pending = observe({ shell, env, validate: (path) => validations.get(path, { refresh }) }).then((value) => {
         cache = { at: now(), value };
         return value;
       }).finally(() => { pending = null; });

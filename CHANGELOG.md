@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.4] - 2026-12-28
+
+### Changed
+
+- PowerShell executor validation results are now cached by executable identity: canonical path plus size and mtime for ordinary files, and lstat plus readlink target for Windows App Execution Aliases. Explicit status refresh, manual validation and apply always revalidate; transient failures are retried rather than cached.
+- Node version validation uses the same identity-based cache for the current Node and a configured backup Node, avoiding repeated `node --version` process starts while preserving freshness when the executable changes. Explicit Node refresh bypasses the cache.
+- No configuration schema or user-facing feature changed. Existing settings, Python UTF-8 policy, encoding protection behavior, guidance, Node/nvm discovery and PowerShell takeover behavior are preserved.
+
 ## [1.0.3] - 2026-12-28
 
 ### Fixed
