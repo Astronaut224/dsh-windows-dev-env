@@ -1,7 +1,7 @@
 import { assertSupportedPlatform } from './src/platform.js';
 import { normalizeConfig, setNodeBackup, setPowerShellIntent, updateSettings } from './src/config.js';
 import { createRuntime } from './src/policy.js';
-import { createNodeProbe } from './src/node-probe.js';
+import { createNodeProbe, mightChangeNodeEnvironment } from './src/node-probe.js';
 import {
   createPowerShellProbe,
   evaluatePowerShellControl,
@@ -93,9 +93,9 @@ export function apply(ctx, rawConfig) {
     }), 'dsh-windows-dev-env: Node observation at session start');
     ctx.effect(() => ctx.on('tools/post-execute', async (exec, _result, next) => {
       const decision = await next();
-      // A local PowerShell command may run nvm, alter PATH or install Node.
-      // Refresh off the result path; the next prompt assembly sees new facts.
-      if (exec.host === undefined && exec.name === 'pwsh') await refreshNode();
+      // Only commands that may change Node/nvm/PATH need a fresh observation.
+      // Ordinary PowerShell calls must not pay the probe latency on their result.
+      if (exec.host === undefined && exec.name === 'pwsh' && mightChangeNodeEnvironment(exec.arguments?.command)) await refreshNode();
       return decision;
     }), 'dsh-windows-dev-env: Node observation after local commands');
 
@@ -109,6 +109,7 @@ export function apply(ctx, rawConfig) {
         name: NODE_SUMMARY_SECTION_NAME,
         order: promptHost.systemPrompt.getSectionOrder('TOOL_EDIT') + 26,
         text: () => {
+          // Prompt assembly reads the cache; observations refresh at most once per TTL here.
           void nodeProbe.get({ backupPath }).catch(() => {});
           return nodeSummary.project(nodeProbe.peek());
         },
@@ -124,7 +125,7 @@ export function apply(ctx, rawConfig) {
       if (!filePath) return decision;
       const requestedOffset = exec.arguments?.offset;
       const requestedLimit = exec.arguments?.limit;
-      const inspection = inspectLocalTextFile(filePath, {
+      const inspection = await inspectLocalTextFile(filePath, {
         offset: Number.isInteger(requestedOffset) ? requestedOffset : 1,
         limit: Number.isInteger(requestedLimit) ? requestedLimit : 2000,
       });
@@ -162,14 +163,11 @@ export function apply(ctx, rawConfig) {
     host.effect(
       () => registerGetRoute(host.webServer, `${ROUTE_PREFIX}/status`, async (request) => {
         const url = new URL(request.url ?? '/', 'http://localhost');
-        const node = await nodeProbe.get({
-          refresh: url.searchParams.get('refresh') === '1',
-          backupPath: parsed.config.node.backupPath,
-        });
-        const powershell = await powershellProbe.get({
-          shell: ctx.get('shell'),
-          refresh: url.searchParams.get('refresh') === '1',
-        });
+        const refresh = url.searchParams.get('refresh') === '1';
+        const [node, powershell] = await Promise.all([
+          nodeProbe.get({ refresh, backupPath: parsed.config.node.backupPath }),
+          powershellProbe.get({ shell: ctx.get('shell'), refresh }),
+        ]);
         const writeContext = powershellWriteContext(ctx);
         const controlled = {
           ...powershell,

@@ -78,8 +78,9 @@ test('real DSH prompt includes concise guidance and stable dynamic Node summary,
     assert.ok(nodeSummary.text.includes('管理方式：nvm-windows'));
     assert.ok(nodeSummary.text.includes(join(nvm.linkPath, 'node.exe')));
     assert.ok(nodeSummary.text.includes(nvm.version));
-    assert.ok(nodeSummary.text.includes('当前 node 经过 nvm 软链：是'));
-    assert.ok(nodeSummary.text.includes('其余候选按优先级：'), 'multiple npm/npx candidates are expanded with priority');
+    assert.ok(nodeSummary.text.includes('经 nvm 软链'));
+    assert.ok(nodeSummary.text.includes('其他候选目录（按优先级）：'), 'multiple npm/npx installation directories are expanded with priority');
+    assert.ok(nodeSummary.text.includes(nvm.legacy), 'the competing installation directory is visible');
     assert.ok(!nodeSummary.text.includes('PYTHONUTF8'), 'automatic policy facts are not duplicated');
     const firstNodeText = nodeSummary.text;
 

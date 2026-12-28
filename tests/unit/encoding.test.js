@@ -13,7 +13,7 @@ test('strict UTF-8 inspection accepts UTF-8 text and rejects GBK or UTF-16 BOM b
   assert.deepEqual(inspectUtf8Bytes(Buffer.from([0xFF, 0xFE, 0x2D, 0x4E])), { status: 'invalid', reason: 'utf16-bom' });
 });
 
-test('local file inspection is bounded and does not block what it cannot confidently judge', () => {
+test('local file inspection is bounded and does not block what it cannot confidently judge', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-wde-encoding-'));
   try {
     const good = join(dir, 'good.txt');
@@ -22,14 +22,14 @@ test('local file inspection is bounded and does not block what it cannot confide
     writeFileSync(good, '中文正常文本\n', 'utf8');
     writeFileSync(bad, Buffer.from([0xD6, 0xD0, 0xCE, 0xC4, 0x0A]));
     writeFileSync(secondBad, Buffer.concat([Buffer.from(`${'a'.repeat(70_000)}\n`), Buffer.from([0xD6, 0xD0, 0xCE, 0xC4, 0x0A])]));
-    assert.equal(inspectLocalTextFile(good).status, 'valid');
-    assert.equal(inspectLocalTextFile(bad).status, 'invalid');
-    assert.equal(inspectLocalTextFile(bad, { maxBytes: 2 }).status, 'unchecked');
-    assert.equal(inspectLocalTextFile(secondBad, { offset: 1, limit: 1 }).status, 'valid', 'only the requested line range is inspected');
-    assert.equal(inspectLocalTextFile(secondBad, { offset: 2, limit: 1 }).status, 'invalid', 'a selected line spanning chunks is still inspected');
-    assert.equal(inspectLocalTextFile(secondBad, { offset: 2, limit: 1, maxBytes: 2 }).status, 'unchecked');
-    assert.equal(inspectLocalTextFile(join(dir, 'missing.txt')).status, 'unchecked');
-    assert.equal(inspectLocalTextFile(dir).status, 'unchecked');
+    assert.equal((await inspectLocalTextFile(good)).status, 'valid');
+    assert.equal((await inspectLocalTextFile(bad)).status, 'invalid');
+    assert.equal((await inspectLocalTextFile(bad, { maxBytes: 2 })).status, 'unchecked');
+    assert.equal((await inspectLocalTextFile(secondBad, { offset: 1, limit: 1 })).status, 'valid', 'only the requested line range is inspected');
+    assert.equal((await inspectLocalTextFile(secondBad, { offset: 2, limit: 1 })).status, 'invalid', 'a selected line spanning chunks is still inspected');
+    assert.equal((await inspectLocalTextFile(secondBad, { offset: 2, limit: 1, maxBytes: 2 })).status, 'unchecked');
+    assert.equal((await inspectLocalTextFile(join(dir, 'missing.txt'))).status, 'unchecked');
+    assert.equal((await inspectLocalTextFile(dir)).status, 'unchecked');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

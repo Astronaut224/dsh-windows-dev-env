@@ -1,3 +1,5 @@
+import { dirname } from 'node:path';
+
 export const GUIDANCE_SECTION_NAME = 'dsh-windows-dev-env:guidance';
 export const NODE_SUMMARY_SECTION_NAME = 'dsh-windows-dev-env:node-summary';
 
@@ -26,11 +28,25 @@ export function compactNodeFacts(snapshot) {
   for (const name of ['npm', 'npx']) {
     const entry = snapshot.commands?.[name];
     const candidates = entry?.candidates ?? [];
+    const currentPath = entry?.current ?? null;
+    const currentDir = typeof currentPath === 'string' ? dirname(currentPath).toLowerCase() : null;
+    const shadowed = [];
+    const seen = new Set();
+    if (currentPath) {
+      for (const candidate of candidates) {
+        if (typeof candidate !== 'string' || candidate === currentPath) continue;
+        const directory = dirname(candidate);
+        const key = directory.toLowerCase();
+        if (key === currentDir || seen.has(key)) continue;
+        seen.add(key);
+        shadowed.push(directory);
+      }
+    }
     commands[name] = {
-      current: entry?.current ?? null,
-      // A single candidate is already the current path. Only a genuine shadow
-      // (more than one candidate) deserves extra prompt space.
-      shadowed: candidates.length > 1 ? candidates : [],
+      current: currentPath,
+      // Extension variants in the current directory are the same installation.
+      // Only another directory in PATH order is a genuine shadowing fact.
+      shadowed,
     };
   }
   return {
@@ -71,8 +87,8 @@ export function formatNodeSummary(facts, observedAt) {
     const chain = current.realPath && current.realPath !== current.path
       ? `${current.path} → ${current.realPath}`
       : current.path;
-    lines.push(`当前 node：${chain}（实际版本：${current.version ?? `无法读取（${current.error ?? '未知错误'}）`}）`);
-    lines.push(`当前 node 经过 nvm 软链：${current.viaNvmLink ? '是' : '否'}`);
+    const version = current.version ?? `无法读取（${current.error ?? '未知错误'}）`;
+    lines.push(`当前 node：${chain}（实际版本：${version}${current.viaNvmLink ? '；经 nvm 软链' : ''}）`);
   } else {
     lines.push('当前 node：PATH 中无法解析到 node');
   }
@@ -81,8 +97,8 @@ export function formatNodeSummary(facts, observedAt) {
     const command = facts.commands[name];
     if (!command.current) {
       lines.push(`${name}：PATH 中未找到`);
-    } else if (command.shadowed.length > 1) {
-      lines.push(`${name}：当前 ${command.shadowed[0]}；其余候选按优先级：${command.shadowed.slice(1).join(' → ')}`);
+    } else if (command.shadowed.length > 0) {
+      lines.push(`${name}：当前 ${command.current}；其他候选目录（按优先级）：${command.shadowed.join(' → ')}`);
     } else {
       lines.push(`${name}：当前 ${command.current}`);
     }

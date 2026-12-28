@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.3] - 2026-12-28
+
+### Fixed
+
+- DeepSeek Harness `0.4.0-rc.1` is now declared supported and verified on Windows 11 x64 by the complete real-host test suite. `1.0.2` declared only `0.3.0-rc.5`, so DSH `0.4.0-rc.1` refused to load the bundle with `incompatible-version`.
+- Reviewed the DSH `0.4.0-rc.1` release notes and the `v0.4.0-alpha.1` through `v0.4.0-alpha.3` upgrade guides. The plugin does not use the changed or removed agent, timer, Forge, session search, LLM type-map, PTC or tool-registry surfaces; it uses no boolean `ctx.on()` shorthand. The `configEditor`, official `pwsh-sandbox` executor (`pwshPath`), `webServer` routes, tool hooks, system-prompt sections and Client settings/locale slots it relies on remain compatible.
+
+### Changed
+
+- Compacted the injected Node/nvm summary to list competing installation directories instead of every same-directory extension variant; the settings page still shows the full candidate list.
+- Node observations are cached for 30 seconds, and only a local `pwsh` command likely to change Node/nvm/PATH forces a fresh probe; ordinary tool calls no longer block on the probe.
+- Status requests probe Node and PowerShell in parallel, and the read-time encoding preflight now uses asynchronous file I/O so large reads do not block the Host event loop.
+- No configuration schema or user-facing feature changed. Existing settings, Python UTF-8 policy, encoding protection behavior, guidance and PowerShell takeover behavior are preserved.
+
 ## [1.0.2] - 2026-12-24
 
 ### Fixed

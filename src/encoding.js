@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { open, stat } from 'node:fs/promises';
 
 export const DEFAULT_MAX_INSPECT_BYTES = 8 * 1024 * 1024;
 export const ENCODING_WARNING_MARKER = '[dsh-windows-dev-env 编码警告]';
@@ -24,13 +24,13 @@ export function inspectUtf8Bytes(bytes) {
  * prefix or a large file does not need to be loaded into memory. Anything not
  * confidently checked is left to DSH.
  */
-export function inspectLocalTextFile(filePath, { offset = 1, limit = 2000, maxBytes = DEFAULT_MAX_INSPECT_BYTES } = {}) {
+export async function inspectLocalTextFile(filePath, { offset = 1, limit = 2000, maxBytes = DEFAULT_MAX_INSPECT_BYTES } = {}) {
   if (!Number.isInteger(offset) || offset < 1 || !Number.isInteger(limit) || limit < 1) {
     return { status: 'unchecked', reason: 'invalid-read-range' };
   }
   let info;
   try {
-    info = statSync(filePath);
+    info = await stat(filePath);
   } catch (error) {
     return { status: 'unchecked', reason: error?.code ?? 'stat-failed' };
   }
@@ -40,11 +40,11 @@ export function inspectLocalTextFile(filePath, { offset = 1, limit = 2000, maxBy
   const selected = [];
   let selectedBytes = 0;
   let line = 1;
-  let fd;
+  let handle;
   try {
-    fd = openSync(filePath, 'r');
+    handle = await open(filePath, 'r');
     scanning: while (true) {
-      const bytesRead = readSync(fd, chunk, 0, chunk.length, null);
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
       if (bytesRead === 0) break;
       let start = 0;
       while (start < bytesRead) {
@@ -65,7 +65,9 @@ export function inspectLocalTextFile(filePath, { offset = 1, limit = 2000, maxBy
   } catch (error) {
     return { status: 'unchecked', reason: error?.code ?? 'read-failed' };
   } finally {
-    if (fd !== undefined) closeSync(fd);
+    if (handle !== undefined) {
+      try { await handle.close(); } catch { /* the read result is already decided */ }
+    }
   }
   return { ...inspectUtf8Bytes(Buffer.concat(selected, selectedBytes)), size: info.size, inspectedBytes: selectedBytes };
 }

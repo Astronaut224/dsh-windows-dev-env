@@ -4,6 +4,14 @@ import { validateNodeExecutable } from './executable.js';
 
 const COMMANDS = ['node', 'npm', 'npx'];
 
+const NODE_ENV_COMMAND_RE = /\b(?:nvm|fnm|volta|nvs|corepack|setx|winget|choco|scoop)\b|SetEnvironmentVariable|\$env:path\b|\bPATH\s*=|(?:npm|pnpm)\s+(?:install|i|update|uninstall|rm|remove|ci|config|link|unlink)\b[^\r\n]*(?:\s-g\b|--global\b)|\byarn\s+global\b/i;
+
+/** Whether a local PowerShell command may have changed Node/nvm/PATH state. */
+export function mightChangeNodeEnvironment(command) {
+  if (typeof command !== 'string') return true;
+  return NODE_ENV_COMMAND_RE.test(command);
+}
+
 function pathDirectories(env) {
   const value = env.PATH ?? env.Path ?? env.path ?? '';
   return value.split(delimiter).map((entry) => entry.trim().replace(/^"(.*)"$/, '$1')).filter(Boolean);
@@ -157,7 +165,7 @@ export async function probeNodeEnvironment({ env = process.env, backupPath = nul
 }
 
 /** Short-lived cache; explicit refresh always starts a new observation. */
-export function createNodeProbe({ env = process.env, ttlMs = 1500, now = () => Date.now() } = {}) {
+export function createNodeProbe({ env = process.env, ttlMs = 30_000, now = () => Date.now(), probe = probeNodeEnvironment } = {}) {
   let cache = null;
   let pending = null;
   let pendingKey = null;
@@ -171,7 +179,7 @@ export function createNodeProbe({ env = process.env, ttlMs = 1500, now = () => D
       if (!refresh && cache && cache.key === key && now() - cache.at < ttlMs) return cache.value;
       if (pending && pendingKey === key) return pending;
       pendingKey = key;
-      pending = probeNodeEnvironment({ env, backupPath }).then((value) => {
+      pending = probe({ env, backupPath }).then((value) => {
         cache = { key, at: now(), value };
         return value;
       }).finally(() => {

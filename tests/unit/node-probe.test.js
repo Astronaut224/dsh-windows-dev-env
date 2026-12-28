@@ -6,7 +6,12 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
-import { probeNodeEnvironment, findCommandCandidates } from '../../src/node-probe.js';
+import {
+  createNodeProbe,
+  mightChangeNodeEnvironment,
+  probeNodeEnvironment,
+  findCommandCandidates,
+} from '../../src/node-probe.js';
 import { validateNodeExecutable } from '../../src/executable.js';
 
 function fixture() {
@@ -116,4 +121,44 @@ test('manual Node validation checks a real executable and distinguishes invalid 
   } finally {
     rmSync(f.root, { recursive: true, force: true });
   }
+});
+
+test('node observations are cached for the TTL and explicit refresh bypasses it', async () => {
+  let time = 0;
+  let calls = 0;
+  const probe = createNodeProbe({
+    env: {},
+    now: () => time,
+    probe: async () => {
+      calls += 1;
+      return { observedAt: new Date(time).toISOString() };
+    },
+  });
+  await probe.get();
+  time = 29_000;
+  await probe.get();
+  assert.equal(calls, 1);
+  time = 31_000;
+  await probe.get();
+  assert.equal(calls, 2);
+  await probe.get({ refresh: true });
+  assert.equal(calls, 3);
+});
+
+test('environment-changing PowerShell commands are recognized conservatively', () => {
+  for (const command of [
+    'nvm use 22',
+    'npm install -g pnpm',
+    '$env:PATH = "$env:PATH;C:\\tools"',
+    'set PATH=...',
+    'SetEnvironmentVariable("PATH", "...")',
+    'corepack enable',
+    'winget install OpenJS.NodeJS.LTS',
+  ]) {
+    assert.equal(mightChangeNodeEnvironment(command), true, command);
+  }
+  for (const command of ['Get-ChildItem', 'node --version', 'Write-Output hi', 'git status']) {
+    assert.equal(mightChangeNodeEnvironment(command), false, command);
+  }
+  assert.equal(mightChangeNodeEnvironment(undefined), true, 'missing command text stays conservative');
 });
