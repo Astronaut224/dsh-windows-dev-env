@@ -11,6 +11,7 @@ import {
   createWebProfile,
   installBundleDir,
   installLocalBundle,
+  runDsh,
   startWebProfile,
 } from '../helpers/dsh-host.mjs';
 
@@ -90,7 +91,7 @@ test('DSH config editor can change the official PowerShell executor path and the
     assert.match(core.stdout, /Core\s+7\./, 'the active official executor actually started the changed PowerShell 7 path');
 
     console.log(JSON.stringify({
-      dshVersion: '0.4.0-rc.1',
+      dshVersion: runDsh(['--version']).stdout.trim(),
       targetRow: state.entries[0].id,
       configEdit: 'accepted by configEditor.edit()',
       baseline: baseline.stdout,

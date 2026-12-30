@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +21,7 @@ import { PLUGIN_ID } from '../../src/constants.js';
 const toolsFixture = fileURLToPath(new URL('../fixtures/tool-hooks-probe', import.meta.url));
 const powershellFixture = fileURLToPath(new URL('../fixtures/pwsh-takeover-probe', import.meta.url));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const pluginVersion = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')).version;
 
 function textOf(result) {
   return (result?.content ?? []).map((part) => typeof part === 'string' ? part : part?.text ?? '').join('\n');
@@ -46,11 +47,11 @@ function packRelease(home) {
     assert.ok(files.includes(required), `packed release contains ${required}`);
   }
   assert.ok(!files.some((file) => file.startsWith('tests/')), 'test-only probes are not shipped');
-  assert.equal(packed.version, '1.0.4');
+  assert.equal(packed.version, pluginVersion);
   return join(destination, packed.filename);
 }
 
-test('packed 1.0.4 release installs, all features work together, uninstall cleans runtime effects and re-install rebuilds them while keeping the saved PowerShell path', { timeout: 300_000 }, async () => {
+test(`packed ${pluginVersion} release installs, all features work together, uninstall cleans runtime effects and re-install rebuilds them while keeping the saved PowerShell path`, { timeout: 300_000 }, async () => {
   const temp = await createTestHome();
   let server;
   try {
@@ -113,7 +114,7 @@ test('packed 1.0.4 release installs, all features work together, uninstall clean
     }
 
     let status = await getStatus(true);
-    assert.equal(status.plugin.version, '1.0.4');
+    assert.equal(status.plugin.version, pluginVersion);
     assert.equal(status.config.features.pythonUtf8, true);
     assert.equal(status.config.features.encodingGuard, true);
     assert.equal(status.config.features.guidance, true);
@@ -179,7 +180,7 @@ test('packed 1.0.4 release installs, all features work together, uninstall clean
     server = undefined;
     auth = await start();
     status = await getStatus(true);
-    assert.equal(status.plugin.version, '1.0.4');
+    assert.equal(status.plugin.version, pluginVersion);
     assert.equal(status.powershell.actual.path, corePath);
     assert.ok(['effective', 'following'].includes(status.powershell.control.state), JSON.stringify(status.powershell.control));
     if (status.powershell.control.mode === 'specified') assert.equal(status.powershell.control.state, 'effective');

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   authenticatedFetch,
@@ -10,6 +11,9 @@ import {
   runDsh,
   startWebProfile,
 } from '../helpers/dsh-host.mjs';
+import { SUPPORTED_DSH_RANGE, VERIFIED_DSH_VERSION } from '../../src/constants.js';
+
+const pluginPackage = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -65,11 +69,15 @@ test('real DSH loads the bundle and exposes the authenticated status contract', 
     const body = await readStatus(server, auth);
     assert.equal(body.ok, true);
     assert.equal(body.plugin.name, 'dsh-windows-dev-env');
-    assert.equal(body.plugin.version, '1.0.4');
+    assert.equal(body.plugin.version, pluginPackage.version);
     assert.equal(body.platform, 'win32');
     assert.equal(body.platformSupported, true);
-    assert.equal(body.dsh.supported, '0.4.0-rc.1');
-    assert.equal(body.dsh.actual, '0.4.0-rc.1');
+    assert.equal(body.dsh.supported, SUPPORTED_DSH_RANGE);
+    assert.equal(body.dsh.verified, VERIFIED_DSH_VERSION);
+    const runtimeVersion = runDsh(['--version']);
+    assert.equal(runtimeVersion.status, 0, runtimeVersion.stderr);
+    assert.equal(body.dsh.actual, runtimeVersion.stdout.trim());
+    assert.equal(body.dsh.actualIsVerified, runtimeVersion.stdout.trim() === VERIFIED_DSH_VERSION);
     assert.equal(body.capabilities.settingsSection, true);
     assert.equal(body.capabilities.configEditor, true);
     assert.equal(body.capabilities.policies.pythonUtf8, true);
@@ -200,8 +208,9 @@ test('explicit external Python settings win and conflicts are reported without m
   }
 });
 
-test('packaged DSH reads its verified version through the Node runtime', { timeout: 30_000 }, () => {
+test('packaged DSH reports a semantic version inside the declared 0.4 range', { timeout: 30_000 }, () => {
   const result = runDsh(['--version']);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), '0.4.0-rc.1');
+  const version = result.stdout.trim();
+  assert.match(version, /^0\.4\.\d+(-[0-9A-Za-z.-]+)?$/, `running DSH reports a 0.4.x semantic version: ${version}`);
 });

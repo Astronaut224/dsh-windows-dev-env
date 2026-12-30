@@ -4,16 +4,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-import { PLUGIN_ID, SUPPORTED_DSH_VERSION } from '../../src/constants.js';
+import { PLUGIN_ID, SUPPORTED_DSH_RANGE, VERIFIED_DSH_VERSION } from '../../src/constants.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const readJson = (relative) => JSON.parse(readFileSync(join(root, relative), 'utf8'));
 const readText = (relative) => readFileSync(join(root, relative), 'utf8');
 
-test('release package declares complete metadata and its exact DSH compatibility gate', () => {
+test('release package declares complete metadata and its compatible DSH range', () => {
   const pkg = readJson('package.json');
   assert.equal(pkg.name, PLUGIN_ID);
-  assert.equal(pkg.version, '1.0.4');
+  assert.equal(pkg.version, '1.0.5');
   assert.equal(pkg.type, 'module');
   assert.ok(pkg.description.length > 30);
   assert.equal(pkg.license, 'UNLICENSED');
@@ -21,8 +21,9 @@ test('release package declares complete metadata and its exact DSH compatibility
   assert.equal(pkg.homepage, 'https://github.com/Astronaut224/dsh-windows-dev-env#readme');
   assert.equal(pkg.bugs.url, 'https://github.com/Astronaut224/dsh-windows-dev-env/issues');
   assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.includes('dsh-plugin') && pkg.keywords.includes('windows'));
-  assert.deepEqual(pkg.engines, { dsh: SUPPORTED_DSH_VERSION });
-  assert.equal(SUPPORTED_DSH_VERSION, '0.4.0-rc.1');
+  assert.deepEqual(pkg.engines, { dsh: SUPPORTED_DSH_RANGE });
+  assert.equal(SUPPORTED_DSH_RANGE, '^0.4.0-rc.1');
+  assert.equal(VERIFIED_DSH_VERSION, '0.4.0-rc.2');
 
   assert.deepEqual(pkg.exports['.'], './index.js');
   assert.deepEqual(pkg.exports['./client'], './client.js');
@@ -63,6 +64,7 @@ test('localized display metadata explains capabilities, location and limitations
 
 test('release notes, compatibility baseline and upgrade checklist are documented and linked', () => {
   const changelog = readText('CHANGELOG.md');
+  assert.match(changelog, /## \[1\.0\.5\] - 2026-12-30/);
   assert.match(changelog, /## \[1\.0\.4\] - 2026-12-28/);
   assert.match(changelog, /## \[1\.0\.3\] - 2026-12-28/);
   assert.match(changelog, /## \[1\.0\.2\] - 2026-12-24/);
@@ -72,9 +74,10 @@ test('release notes, compatibility baseline and upgrade checklist are documented
   assert.match(changelog, /DSH `0\.3\.0-rc\.4`/);
   assert.match(changelog, /DSH `0\.3\.0-rc\.5`/);
   assert.match(changelog, /DSH `0\.4\.0-rc\.1`/);
+  assert.match(changelog, /DSH `0\.4\.0-rc\.2`/);
   assert.match(changelog, /Known limitations/);
   const compatibility = readText('docs/COMPATIBILITY.md');
-  for (const fact of ['0.4.0-rc.1', 'Windows 11', '7.7.1', 'v24.22.3', 'v22.22.2', 'test:compat', 'release-lifecycle.test.js', 'Capability degradation']) {
+  for (const fact of ['^0.4.0-rc.1', '0.4.0-rc.2', 'Windows 11', '7.7.1', 'v24.22.3', 'v22.22.2', 'test:compat', 'release-lifecycle.test.js', 'Capability degradation']) {
     assert.ok(compatibility.includes(fact), `compatibility baseline records ${fact}`);
   }
   const upgrading = readText('docs/UPGRADING.md');
@@ -85,5 +88,5 @@ test('release notes, compatibility baseline and upgrade checklist are documented
   for (const link of ['docs/COMPATIBILITY.md', 'docs/UPGRADING.md', 'CHANGELOG.md', 'npm run test:compat', 'npm run pack:check']) {
     assert.ok(readme.includes(link), `README links or documents ${link}`);
   }
-  assert.ok(readme.includes('当前版本：`1.0.4`'));
+  assert.ok(readme.includes('当前版本：`1.0.5`'));
 });

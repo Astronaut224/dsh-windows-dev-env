@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SUPPORTED_DSH_VERSION } from './constants.js';
+import { SUPPORTED_DSH_RANGE, VERIFIED_DSH_VERSION } from './constants.js';
 import { defaultConfig } from './config.js';
 
 function readJson(url) {
@@ -36,6 +36,7 @@ export function buildHostStatus({
 } = {}) {
   const plugin = readPluginPackage();
   const observed = runtime?.snapshot(env) ?? { environment: {}, features: {} };
+  const actualDsh = readDshVersion(env);
   return {
     ok: platform === 'win32',
     plugin: {
@@ -46,8 +47,10 @@ export function buildHostStatus({
     platform,
     platformSupported: platform === 'win32',
     dsh: {
-      supported: SUPPORTED_DSH_VERSION,
-      actual: readDshVersion(env),
+      supported: SUPPORTED_DSH_RANGE,
+      verified: VERIFIED_DSH_VERSION,
+      actual: actualDsh,
+      actualIsVerified: actualDsh === null ? null : actualDsh === VERIFIED_DSH_VERSION,
       versionGate: 'enforced-by-dsh-engines',
     },
     capabilities: {

@@ -1,10 +1,10 @@
 # Upgrading and verifying a new DSH version
 
-The supported DSH range is intentionally narrow: `package.json` → `engines.dsh` is `0.4.0-rc.1` and `src/constants.js` records the same verified version. Do not widen the range because a plugin loads; widen it only after the contract and lifecycle checks below pass on a real host.
+The declared DSH compatibility range is `package.json` → `engines.dsh` = `^0.4.0-rc.1` (all `0.4.x` releases, including prereleases). `src/constants.js` records the same range and the last fully verified version (`VERIFIED_DSH_VERSION`). DSH enforces the range against the running version. Inside the range the plugin keeps loading across DSH updates; widen the range (for example to `0.5.x`) only after the contract and lifecycle checks below pass on a real host.
 
 ## User upgrades
 
-1. Update DSH and the plugin together. An unsupported DSH version must be rejected by the package engine gate rather than loaded with partial behavior.
+1. Update DSH. Within the declared `0.4.x` range the plugin keeps loading without a plugin update; a version outside the range is rejected by the package engine gate rather than loaded with partial behavior. The settings page marks a running version that has not completed full regression verification.
 2. Existing unversioned or `schemaVersion: 0` plugin configuration is migrated to schema `1`; missing fields take documented defaults. Explicit feature choices, Node backup path, PowerShell mode and ownership/original-value records are preserved.
 3. If a configuration value cannot be parsed, the settings page shows the configuration warning; the invalid value is not silently reinterpreted as a different user choice.
 4. After upgrading, open **Settings → Windows development environment** and check the request/fact/effective sections. If a previously saved PowerShell path is reported invalid or externally modified, the plugin keeps the specified intent and does not silently switch to following.
@@ -24,8 +24,8 @@ The supported DSH range is intentionally narrow: `package.json` → `engines.dsh
    ```
 
 4. **Confirm the required real behaviors:** settings section and authenticated routes; Python child-process UTF-8 and cleanup; UTF-8 read rejection/warnings; Node/nvm facts, backup validation and prompt summary; guidance on/off; PowerShell actual-path display and manual validation; takeover write, effective confirmation, invalid path, external modification, restore, restart and uninstall retention.
-5. **Only after every check passes:** update `package.json` `engines.dsh`, `src/constants.js` `SUPPORTED_DSH_VERSION`, the compatibility baseline table, and the versioned package metadata. Keep the old version in the release notes if useful, but declare only versions with passing evidence.
-6. **If any check fails:** leave `engines.dsh` unchanged, document the failing public contract and do not release a wider support claim. Optional official PowerShell capability may be reported unavailable with a reason, but Python, encoding protection, guidance, Node discovery and settings must still work independently.
+5. **Only after every check passes:** update `src/constants.js` `VERIFIED_DSH_VERSION` and the compatibility baseline table. If the new release is outside the declared range, also widen `package.json` `engines.dsh` and `src/constants.js` `SUPPORTED_DSH_RANGE`. Keep the old version in the release notes if useful, but declare only versions with passing evidence.
+6. **If any check fails:** keep the range unchanged, document the failing public contract and do not release a wider support claim. Optional official PowerShell capability may be reported unavailable with a reason, but Python, encoding protection, guidance, Node discovery and settings must still work independently.
 7. **Publish:** bump the plugin version and `CHANGELOG.md`, inspect `npm pack --dry-run` or the packed file list, then tag the verified commit. Do not claim arbitrary future DSH compatibility.
 
 ## Configuration migration rules

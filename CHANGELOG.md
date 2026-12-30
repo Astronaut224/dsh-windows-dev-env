@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.5] - 2026-12-30
+
+### Fixed
+
+- `engines.dsh` is now the compatible range `^0.4.0-rc.1` instead of the exact version `0.4.0-rc.1`. DSH `0.4.0-rc.2` and later `0.4.x` releases (including prereleases) load the plugin without waiting for a plugin republish; a breaking `0.5.0` release is still rejected by the package engine gate until it is verified.
+- Verified on Windows 11 x64 with the complete real-host test suite against DSH `0.4.0-rc.2`. The installed upgrade guides contain no `v0.4.0-rc.1` directory, and the `v0.4.0-rc.2` guide only changes POSIX new-text-file permissions; no plugin surface used here changed.
+- The duplicate exact-version runtime check was removed: DSH's package engine gate owns version compatibility, and optional capabilities (official PowerShell executor, configuration editor) are still detected and degraded independently at runtime.
+
+### Changed
+
+- Host status now reports the declared range (`dsh.supported`), the last fully verified version (`dsh.verified`), the running version (`dsh.actual`) and whether it is the verified one (`dsh.actualIsVerified`). The settings page shows all three and warns when a running version is inside the range but not the verified baseline.
+- Release, status and real-host tests read the plugin and running DSH versions instead of hardcoding `0.4.0-rc.1`, so the next in-range DSH update does not fail the test suite for the wrong reason.
+
+### Notes
+
+- No configuration schema, user-facing feature or data migration changed.
+
 ## [1.0.4] - 2026-12-28
 
 ### Changed
